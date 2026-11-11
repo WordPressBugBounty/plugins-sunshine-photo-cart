@@ -1,6 +1,13 @@
 <?php
 class SPC_License {
 
+	// The plans, lowest first, with how far up each one is.
+	const PLAN_RANKS = array(
+		'basic' => 1,
+		'plus'  => 2,
+		'pro'   => 3,
+	);
+
 	private $id;
 	private $item_id;
 	private $name;
@@ -34,8 +41,10 @@ class SPC_License {
 		add_action( 'admin_init', array( $this, 'listener' ), 5 );
 		add_action( 'admin_init', array( $this, 'manual_license_check' ) );
 		add_action( 'sunshine_expired_addons', array( $this, 'expired_addons' ) );
+		add_filter( 'sunshine_license_problem_addons', array( $this, 'problem_addons' ) );
 		add_action( 'sunshine_active_addons', array( $this, 'active_addons' ) );
 		add_action( 'sunshine_license_check', array( $this, 'check_license' ) );
+		add_action( 'sunshine_plan_activated', array( $this, 'switch_to_plan_key' ) );
 
 		if ( $file ) {
 			$plugin_base_name = plugin_basename( $file );
@@ -83,6 +92,36 @@ class SPC_License {
 
 	public function default_options( $fields ) {
 
+		$plan = self::get_valid_plan();
+
+		// With a valid plan, lower plans are hidden. Higher plans stay, so there is a place to enter an
+		// upgraded key, unless they hold an expired key from before the site moved down a plan.
+		if ( $this->is_replaced_by_other_plan() && ( self::plan_rank( $this ) < self::plan_rank( $plan ) || 'expired' === $this->get_status() ) ) {
+			return $fields;
+		}
+
+		// Add-ons using the plan key are listed under the plan instead of getting their own key field.
+		if ( $this->is_covered_by_plan() ) {
+			$key = 'planzcovered'; // Sorts right after the plan field.
+			if ( empty( $fields[ $key ] ) ) {
+				$fields[ $key ] = array(
+					'name'             => __( 'Add-ons', 'sunshine-photo-cart' ),
+					'id'               => 'license_covered_addons',
+					'type'             => 'html',
+					'addon_names'      => array(),
+					'hide_system_info' => true,
+				);
+			}
+			$fields[ $key ]['addon_names'][] = $this->name;
+			natcasesort( $fields[ $key ]['addon_names'] );
+			$fields[ $key ]['html'] = '<p>' . sprintf(
+				/* translators: %s is the plan name, like Sunshine Photo Cart Pro */
+				esc_html__( 'These add-ons use your %s license key:', 'sunshine-photo-cart' ),
+				esc_html( $plan->get_name() )
+			) . '</p><ul><li>' . implode( '</li><li>', array_map( 'esc_html', $fields[ $key ]['addon_names'] ) ) . '</li></ul>';
+			return $fields;
+		}
+
 		$status      = $this->get_status();
 		$expiration  = $this->get_expiration();
 		$license_key = $this->get_license_key();
@@ -94,11 +133,15 @@ class SPC_License {
 			switch ( $status ) {
 
 				case 'expired':
-					$description = sprintf(
-						/* translators: the license key expiration date */
-						__( 'Your license key expired on %s.', 'sunshine-photo-cart' ),
-						date_i18n( get_option( 'date_format' ), strtotime( $expiration, current_time( 'timestamp' ) ) )
-					);
+					if ( $expiration ) {
+						$description = sprintf(
+							/* translators: the license key expiration date */
+							__( 'Your license key expired on %s.', 'sunshine-photo-cart' ),
+							date_i18n( get_option( 'date_format' ), strtotime( $expiration, current_time( 'timestamp' ) ) )
+						);
+					} else {
+						$description = __( 'Your license key has expired.', 'sunshine-photo-cart' );
+					}
 					break;
 
 				case 'disabled':
@@ -164,6 +207,8 @@ class SPC_License {
 				'type'             => 'license',
 				'addon'            => $this->id,
 				'status'           => $status,
+				// Deactivating an add-on on a plan key would take the site off the whole plan.
+				'can_deactivate'   => $this->requires || ! self::is_plan_key( $license_key ),
 				'disabled'         => ( $this->is_valid() ) ? 'valid' : 'invalid',
 				'description'      => $description,
 				'hide_system_info' => true,
@@ -213,7 +258,11 @@ class SPC_License {
 				return;
 			}
 
-			$license_key = sanitize_text_field( $_POST[ $key ] );
+			// Every key is sent with the form, so only activate the one whose button was pressed, or a key just typed in.
+			$pressed = isset( $_POST['sunshine_license_activate'] ) ? sanitize_text_field( wp_unslash( $_POST['sunshine_license_activate'] ) ) : '';
+			if ( $pressed !== $this->id && $license_key === $this->get_license_key() ) {
+				return;
+			}
 
 			// Let's try activating this license!
 			$this->activate( $license_key );
@@ -255,63 +304,31 @@ class SPC_License {
 			$license_key = $this->get_license_key();
 		}
 
-		// Data to send to the API
-		$api_params = array(
-			'edd_action'  => 'activate_license',
-			'license'     => $license_key,
-			'item_id'     => $this->item_id,
-			// 'item_name'   => rawurlencode( $this->name ),
-			'url'         => home_url(),
-			'environment' => function_exists( 'wp_get_environment_type' ) ? wp_get_environment_type() : 'production',
-		);
+		$license_data = self::api_request( 'activate_license', $license_key, $this->item_id );
 
-		// Call the API
-		$response = wp_remote_post(
-			SUNSHINE_PHOTO_CART_STORE_URL . '?time=' . time(),
-			array(
-				'timeout'   => 15,
-				'body'      => $api_params,
-			)
-		);
-
-		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
-
-			if ( is_wp_error( $response ) ) {
-				$message = $response->get_error_message();
-			} else {
-				$message = __( 'Unknown error occured', 'sunshine-photo-cart' );
-			}
+		if ( is_wp_error( $license_data ) ) {
 
 			if ( ! $hide_notice ) {
 				/* translators: %1$s is the product name, %2$s is the error message */
-				SPC()->notices->add_admin( $this->id . '_license_activation_fail', sprintf( __( 'License for %1$s failed to be activated: %2$s', 'sunshine-photo-cart' ), $this->name, $message ) );
+				SPC()->notices->add_admin( $this->id . '_license_activation_fail', sprintf( __( 'License for %1$s failed to be activated: %2$s', 'sunshine-photo-cart' ), $this->name, $license_data->get_error_message() ) );
 			}
 
 			return false;
 
 		} else {
 
-			$license_data = json_decode( wp_remote_retrieve_body( $response ) );
-
-			if ( false === $license_data->success ) {
-				$result = false;
-				SPC()->update_option( 'license_expiration_' . $this->id, '' );
-				// EDD returns failure-specific codes (e.g. no_activations_left) in `error`, not `license`.
-				$status_code = ! empty( $license_data->error ) ? $license_data->error : $license_data->license;
-			} else {
-				$result = true;
-				SPC()->update_option( 'license_expiration_' . $this->id, $license_key );
+			$result = self::save_activation( $this->id, $license_key, $license_data );
+			if ( $result ) {
+				$this->license_key = $license_key;
 				if ( ! $hide_notice ) {
 					/* translators: %s is the product name */
 					SPC()->notices->add_admin( $this->id . '_license_activated', sprintf( __( 'License for %s has been activated', 'sunshine-photo-cart' ), $this->name ) );
 				}
-				SPC()->update_option( 'license_' . $this->id, $license_key );
-				SPC()->update_option( 'license_expiration_' . $this->id, $license_data->expires );
-				SPC()->update_option( 'license_url_' . $this->id, home_url() );
-				$status_code = $license_data->license;
 			}
 
-			SPC()->update_option( 'license_status_' . $this->id, $status_code );
+			if ( $result && $this->requires ) {
+				do_action( 'sunshine_plan_activated', $this );
+			}
 
 			return $result;
 
@@ -321,41 +338,22 @@ class SPC_License {
 
 	public function deactivate() {
 
-		// Data to send to the API
-		$api_params = array(
-			'edd_action' => 'deactivate_license',
-			'license'    => $this->get_license_key(),
-			'item_name'  => urlencode( $this->name ),
-			'url'        => home_url(),
-		);
-
-		// Call the custom API.
-		$response = wp_remote_post(
-			SUNSHINE_PHOTO_CART_STORE_URL,
-			array(
-				'timeout'   => 15,
-				'body'      => $api_params,
-			)
-		);
-
-		// make sure the response came back okay
-		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
-
-			if ( is_wp_error( $response ) ) {
-				$message = $response->get_error_message();
-			} else {
-				$message = __( 'An error occurred, please try again.', 'sunshine-photo-cart' );
-			}
-
-			if ( ! $hide_notice ) {
-				SPC()->notices->add_admin( $this->id . '_license_error', $message, 'error' );
-			}
+		// An add-on on a plan key only stops using it here. Telling the store would take the site off the whole plan.
+		if ( ! $this->requires && self::is_plan_key( $this->get_license_key() ) ) {
+			SPC()->update_option( 'license_status_' . $this->id, '' );
+			SPC()->update_option( 'license_expiration_' . $this->id, '' );
+			SPC()->update_option( 'license_url_' . $this->id, '' );
+			/* translators: %s is the product name */
+			SPC()->notices->add_admin( $this->id . '_license_deactivated', sprintf( __( 'License for %s has been deactivated', 'sunshine-photo-cart' ), $this->name ) );
 			return;
-
 		}
 
-		// decode the license data
-		$license_data = json_decode( wp_remote_retrieve_body( $response ) );
+		$license_data = self::api_request( 'deactivate_license', $this->get_license_key(), $this->item_id );
+
+		if ( is_wp_error( $license_data ) ) {
+			SPC()->notices->add_admin( $this->id . '_license_error', $license_data->get_error_message(), 'error' );
+			return;
+		}
 
 		// $license_data->license will be either "deactivated" or "failed"
 
@@ -409,6 +407,10 @@ class SPC_License {
 
 	public function check_license() {
 
+		if ( $this->switch_to_plan_key() ) {
+			return;
+		}
+
 		// No license key, nothing to check.
 		if ( empty( $this->get_license_key() ) ) {
 			SPC()->log( 'No license key, nothing to check for ' . $this->name );
@@ -417,37 +419,11 @@ class SPC_License {
 
 		SPC()->log( 'Checking license for ' . $this->name );
 
-		// Data to send to the API
-		$api_params = array(
-			'edd_action' => 'check_license',
-			'license'    => $this->get_license_key(),
-			'item_id'    => $this->item_id,
-			'url'        => home_url(),
-		);
+		$license_data = $this->request_license_data( $this->get_license_key() );
 
-		// Call the API
-		$response = wp_remote_post(
-			SUNSHINE_PHOTO_CART_STORE_URL . '?time=' . time(),
-			array(
-				'timeout'   => 15,
-				'body'      => $api_params,
-			)
-		);
+		if ( is_wp_error( $license_data ) ) {
 
-		// A 200 that isn't license data (a firewall challenge or maintenance page) is a
-		// failed check too. Treating it as a success would wipe the saved license status.
-		$license_data = null;
-		if ( ! is_wp_error( $response ) && 200 === wp_remote_retrieve_response_code( $response ) ) {
-			$license_data = json_decode( wp_remote_retrieve_body( $response ) );
-		}
-
-		if ( ! is_object( $license_data ) || ! isset( $license_data->license ) ) {
-
-			if ( is_wp_error( $response ) ) {
-				$message = $response->get_error_message();
-			} else {
-				$message = __( 'Unknown error occured', 'sunshine-photo-cart' );
-			}
+			$message = $license_data->get_error_message();
 
 			SPC()->log( 'License check failed for ' . $this->name . ': ' . $message );
 
@@ -456,18 +432,224 @@ class SPC_License {
 
 		} else {
 
-			if ( false === $license_data->success ) {
-				SPC()->update_option( 'license_expiration_' . $this->id, '' );
-			} else {
+			if ( false !== $license_data->success ) {
 				/* translators: %s is the product name */
 				SPC()->notices->add_admin( $this->id . '_license_updated', sprintf( __( 'License for %s has been updated', 'sunshine-photo-cart' ), $this->name ) );
-				SPC()->update_option( 'license_expiration_' . $this->id, $license_data->expires );
 			}
 
-			SPC()->update_option( 'license_status_' . $this->id, $license_data->license );
-			SPC()->update_option( 'license_data_' . $this->id, $license_data );
+			$was_valid = $this->is_valid() && ! $this->is_expired();
+			$this->save_license_data( $license_data );
+
+			// The saved status looked fine before this check, so try the plan key now rather than next week.
+			if ( 'valid' !== $license_data->license ) {
+				$this->switch_to_plan_key();
+			} elseif ( $this->requires && ! $was_valid ) {
+				// A plan that just became valid again, like after a renewal. Add-ons check before
+				// plans do, so they move to its key now rather than at next week's check.
+				do_action( 'sunshine_plan_activated', $this );
+			}
 
 		}
+
+	}
+
+	/**
+	 * Ask the store about a license key for this product on this site.
+	 *
+	 * @param string $license_key The license key to check.
+	 * @return object|WP_Error The store's license data, or an error when the check did not get through.
+	 */
+	private function request_license_data( $license_key ) {
+		return self::api_request( 'check_license', $license_key, $this->item_id );
+	}
+
+	/**
+	 * Send a license request to the store for this site.
+	 *
+	 * @param string $action      The store action: activate_license, deactivate_license or check_license.
+	 * @param string $license_key The license key.
+	 * @param int    $item_id     The store product ID.
+	 * @return object|WP_Error The store's license data, or an error when the request did not get through.
+	 */
+	public static function api_request( $action, $license_key, $item_id ) {
+
+		$response = wp_remote_post(
+			SUNSHINE_PHOTO_CART_STORE_URL . '?time=' . time(),
+			array(
+				'timeout' => 15,
+				'body'    => array(
+					'edd_action'  => $action,
+					'license'     => $license_key,
+					'item_id'     => $item_id,
+					'url'         => home_url(),
+					'environment' => function_exists( 'wp_get_environment_type' ) ? wp_get_environment_type() : 'production',
+				),
+			)
+		);
+
+		// A 200 that isn't license data (a firewall challenge or maintenance page) is a
+		// failed request too. Treating it as a success would wipe or fake the license status.
+		$license_data = null;
+		if ( ! is_wp_error( $response ) && 200 === wp_remote_retrieve_response_code( $response ) ) {
+			$license_data = json_decode( wp_remote_retrieve_body( $response ) );
+		}
+
+		if ( ! is_object( $license_data ) || ! isset( $license_data->license ) ) {
+			if ( is_wp_error( $response ) ) {
+				return $response;
+			}
+			return new WP_Error( 'sunshine_license_request_failed', __( 'Unknown error occured', 'sunshine-photo-cart' ) );
+		}
+
+		return $license_data;
+
+	}
+
+	/**
+	 * The end date the store sent, or blank when it sent none.
+	 *
+	 * The store sends the end date even when it turns down an expired key, so the
+	 * Licenses screen can say when it expired.
+	 *
+	 * @param object $license_data The store's license data.
+	 * @return string
+	 */
+	public static function expiration_from( $license_data ) {
+		return ( ! empty( $license_data->expires ) && is_string( $license_data->expires ) ) ? $license_data->expires : '';
+	}
+
+	/**
+	 * Whether a key is one of the site's plan keys (Pro, Plus or Basic).
+	 *
+	 * One activation of a plan key covers every add-on on the site, so deactivating
+	 * any add-on with that key would take the site off the whole plan.
+	 *
+	 * @param string $license_key The license key.
+	 * @return bool
+	 */
+	public static function is_plan_key( $license_key ) {
+		if ( empty( $license_key ) ) {
+			return false;
+		}
+		foreach ( array_keys( self::PLAN_RANKS ) as $plan ) {
+			if ( SPC()->get_option( 'license_sunshine-photo-cart-' . $plan ) === $license_key ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Save what the store said when a key was activated.
+	 *
+	 * @param string $id           The product's license ID, like advanced-shipping.
+	 * @param string $license_key  The key that was activated.
+	 * @param object $license_data The store's license data.
+	 * @return bool True when the store activated the key.
+	 */
+	public static function save_activation( $id, $license_key, $license_data ) {
+		$activated = false !== $license_data->success;
+		SPC()->update_option( 'license_' . $id, $license_key );
+		if ( $activated ) {
+			// Only on success, so a failed try on a moved site keeps the old address for the "activated on" message.
+			SPC()->update_option( 'license_url_' . $id, home_url() );
+		}
+		SPC()->update_option( 'license_expiration_' . $id, self::expiration_from( $license_data ) );
+		// EDD returns failure-specific codes (e.g. no_activations_left) in `error`, not `license`.
+		SPC()->update_option( 'license_status_' . $id, ( ! $activated && ! empty( $license_data->error ) ) ? $license_data->error : $license_data->license );
+		return $activated;
+	}
+
+	/**
+	 * Save what the store said about this license.
+	 *
+	 * @param object $license_data The store's license data.
+	 */
+	private function save_license_data( $license_data ) {
+		SPC()->update_option( 'license_expiration_' . $this->id, self::expiration_from( $license_data ) );
+		SPC()->update_option( 'license_status_' . $this->id, $license_data->license );
+		SPC()->update_option( 'license_data_' . $this->id, $license_data );
+	}
+
+	/**
+	 * Product names as a short list for the admin bar: the first three, then "and more".
+	 *
+	 * @param array $names Product names.
+	 * @return string
+	 */
+	public static function names_for_notice( $names ) {
+		if ( count( $names ) > 3 ) {
+			/* translators: %s is a list of the first three add-on names */
+			return sprintf( __( '%s and more', 'sunshine-photo-cart' ), join( ', ', array_slice( $names, 0, 3 ) ) );
+		}
+		return join( ', ', $names );
+	}
+
+	/**
+	 * The plan (Pro, Plus or Basic) with a valid license on this site, if any.
+	 *
+	 * @return SPC_License|false
+	 */
+	public static function get_valid_plan() {
+		if ( empty( SPC()->plans ) ) {
+			return false;
+		}
+		foreach ( SPC()->plans as $plan ) {
+			if ( $plan->is_valid() ) {
+				return $plan;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether this add-on uses the key of the site's valid plan.
+	 *
+	 * @return bool
+	 */
+	public function is_covered_by_plan() {
+		if ( $this->requires || ! $this->get_license_key() || ! $this->is_valid() ) {
+			return false;
+		}
+		$plan = self::get_valid_plan();
+		return $plan && $this->get_license_key() === $plan->get_license_key();
+	}
+
+	/**
+	 * Switch this add-on to the site's plan key when the plan covers it.
+	 *
+	 * Sites set up before they had a plan can still hold a separate key for each
+	 * add-on. Those keys expire on their own schedule, so once one stops working the
+	 * plan key replaces it, after the store confirms the plan covers this add-on.
+	 * An add-on bought on its own whose key still works (a lifetime key, say) is left
+	 * alone. One still on an older plan's key, from before the site upgraded, moves over.
+	 *
+	 * @return bool True when this add-on was switched to the plan key.
+	 */
+	public function switch_to_plan_key() {
+
+		if ( $this->requires || ( $this->is_valid() && ! $this->is_expired() && ! self::is_plan_key( $this->get_license_key() ) ) ) {
+			return false;
+		}
+
+		$plan = self::get_valid_plan();
+		if ( ! $plan || $plan->is_expired() || ! $plan->get_license_key() || $plan->get_license_key() === $this->get_license_key() ) {
+			return false;
+		}
+
+		$license_data = $this->request_license_data( $plan->get_license_key() );
+		if ( is_wp_error( $license_data ) || 'valid' !== $license_data->license ) {
+			return false;
+		}
+
+		$this->license_key = $plan->get_license_key();
+		SPC()->update_option( 'license_' . $this->id, $this->license_key );
+		SPC()->update_option( 'license_url_' . $this->id, home_url() );
+		$this->save_license_data( $license_data );
+
+		SPC()->log( $this->name . ' now uses the ' . $plan->get_name() . ' license key' );
+
+		return true;
 
 	}
 
@@ -507,10 +689,48 @@ class SPC_License {
 	}
 
 	public function expired_addons( $expired_addons ) {
-		if ( $this->license_key && $this->is_expired() ) {
+		if ( $this->license_key && ! $this->is_replaced_by_other_plan() && $this->is_expired() && in_array( $this->get_status(), array( 'expired', 'valid' ), true ) ) {
 			$expired_addons[ $this->id ] = $this->name;
 		}
 		return $expired_addons;
+	}
+
+	/**
+	 * Add this product when its saved key was turned down for a reason other than
+	 * its end date (wrong key, wrong site, disabled).
+	 *
+	 * @param array $problem_addons Product names keyed by ID.
+	 * @return array
+	 */
+	public function problem_addons( $problem_addons ) {
+		// No status means the key was deactivated on purpose, or never checked.
+		if ( $this->license_key && ! $this->is_replaced_by_other_plan() && ! in_array( $this->get_status(), array( '', false, 'valid', 'expired' ), true ) ) {
+			$problem_addons[ $this->id ] = $this->name;
+		}
+		return $problem_addons;
+	}
+
+	/**
+	 * How far up the plans this one is: Basic 1, Plus 2, Pro 3, and 0 for an add-on.
+	 *
+	 * @param SPC_License $license A plan license.
+	 * @return int
+	 */
+	private static function plan_rank( $license ) {
+		return isset( self::PLAN_RANKS[ $license->requires ] ) ? self::PLAN_RANKS[ $license->requires ] : 0;
+	}
+
+	/**
+	 * Whether this is a plan the site no longer uses, because a different plan is valid.
+	 *
+	 * @return bool
+	 */
+	private function is_replaced_by_other_plan() {
+		if ( ! $this->requires ) {
+			return false;
+		}
+		$plan = self::get_valid_plan();
+		return $plan && $plan !== $this;
 	}
 
 	public function active_addons( $active_addons ) {
