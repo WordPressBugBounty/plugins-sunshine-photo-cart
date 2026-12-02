@@ -372,6 +372,22 @@ function sunshine_get_gallery_parent_map( $status = 'publish', $flush = false ) 
 	return $maps[ $key ];
 }
 
+add_action( 'delete_attachment', 'sunshine_remove_deleted_image_from_gallery', 10, 2 );
+/**
+ * A gallery photo deleted anywhere (the Media Library, WP-CLI, another plugin) comes off its
+ * gallery's photo list, so the gallery's count stays right.
+ *
+ * @param int     $attachment_id Attachment being deleted.
+ * @param WP_Post $post          The attachment.
+ */
+function sunshine_remove_deleted_image_from_gallery( $attachment_id, $post = null ) {
+	$gallery_id = $post ? (int) $post->post_parent : (int) wp_get_post_parent_id( $attachment_id );
+	if ( ! $gallery_id || 'sunshine-gallery' !== get_post_type( $gallery_id ) ) {
+		return;
+	}
+	sunshine_get_gallery( $gallery_id )->remove_image_id( $attachment_id );
+}
+
 /**
  * Adding, changing or removing a gallery makes the cached parent map stale.
  */
@@ -717,13 +733,23 @@ function sunshine_get_gallery_terms_text() {
 }
 
 /**
+ * The terms as visitors see them: the photographer's terms plus any lines Sunshine adds, like the
+ * note that attempts to screenshot photos are recorded.
+ *
+ * @return string
+ */
+function sunshine_get_gallery_terms_shown_text() {
+	return sunshine_get_gallery_terms_text() . sunshine_get_protection_terms_text();
+}
+
+/**
  * A short ID for the current wording of the terms. Changing the wording changes it, so everyone is asked again.
  *
  * @return string
  */
 function sunshine_get_gallery_terms_version() {
 	// Tags become spaces so a paragraph break and a line break read the same.
-	$words = trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( preg_replace( '/<[^>]*>/', ' ', sunshine_get_gallery_terms_text() ) ) ) );
+	$words = trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( preg_replace( '/<[^>]*>/', ' ', sunshine_get_gallery_terms_shown_text() ) ) ) );
 	return substr( md5( $words ), 0, 12 );
 }
 
@@ -796,17 +822,7 @@ function sunshine_get_gallery_terms_agreements( $args = array() ) {
 			'limit'      => 0,
 		)
 	);
-	$where = array();
-	if ( $args['gallery_id'] ) {
-		$where[] = $wpdb->prepare( 'gallery_id = %d', $args['gallery_id'] );
-	}
-	if ( $args['user_id'] ) {
-		$where[] = $wpdb->prepare( 'user_id = %d', $args['user_id'] );
-	}
-	if ( $args['email'] ) {
-		$user    = get_user_by( 'email', $args['email'] );
-		$where[] = $user ? $wpdb->prepare( '( email = %s OR user_id = %d )', $args['email'], $user->ID ) : $wpdb->prepare( 'email = %s', $args['email'] );
-	}
+	$where = array_filter( array( sunshine_person_records_where( $args ) ) );
 	if ( $args['version'] ) {
 		$where[] = $wpdb->prepare( 'version = %s', $args['version'] );
 	}
@@ -821,6 +837,39 @@ function sunshine_get_gallery_terms_agreements( $args = array() ) {
 	$rows = $wpdb->get_results( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- each part is prepared above.
 
 	return is_array( $rows ) ? $rows : array();
+}
+
+/**
+ * The prepared WHERE clause for records kept per person and gallery, like terms agreements and
+ * screenshot attempts. Each table has gallery_id, user_id and email columns.
+ *
+ * @param array $args gallery_id, user_id and email. An email also finds rows saved under the
+ *                    account that has that email now.
+ * @return string Empty when nothing narrows the list.
+ */
+function sunshine_person_records_where( $args ) {
+	global $wpdb;
+
+	$args  = wp_parse_args(
+		$args,
+		array(
+			'gallery_id' => 0,
+			'user_id'    => 0,
+			'email'      => '',
+		)
+	);
+	$where = array();
+	if ( $args['gallery_id'] ) {
+		$where[] = $wpdb->prepare( 'gallery_id = %d', $args['gallery_id'] );
+	}
+	if ( $args['user_id'] ) {
+		$where[] = $wpdb->prepare( 'user_id = %d', $args['user_id'] );
+	}
+	if ( $args['email'] ) {
+		$user    = get_user_by( 'email', $args['email'] );
+		$where[] = $user ? $wpdb->prepare( '( email = %s OR user_id = %d )', $args['email'], $user->ID ) : $wpdb->prepare( 'email = %s', $args['email'] );
+	}
+	return implode( ' AND ', $where );
 }
 
 /**
@@ -874,7 +923,7 @@ function sunshine_record_gallery_terms_agreement( $gallery, $email = '' ) {
 	}
 	if ( ! isset( $versions[ $version ] ) ) {
 		$versions[ $version ] = array(
-			'text' => sunshine_get_gallery_terms_text(),
+			'text' => sunshine_get_gallery_terms_shown_text(),
 			'time' => time(),
 		);
 		update_option( 'sunshine_gallery_terms_versions', $versions, false );
@@ -917,4 +966,189 @@ function sunshine_get_gallery_access_fields( $gallery, $skip_email = false ) {
 		'email'    => $email,
 		'terms'    => $terms,
 	);
+}
+
+/**
+ * Whether WordPress may show a gallery or gallery photo outside Sunshine's own pages: the
+ * embed view (?embed=true) and the oEmbed endpoint. Those can't show the password, email,
+ * terms, login or expiry screens, and they show a gallery's real cover photo and description,
+ * so they only show what the visitor can already open.
+ *
+ * @param int|WP_Post $post Any post.
+ * @return bool True for anything that isn't a gallery or a gallery photo.
+ */
+function sunshine_can_show_outside_sunshine( $post ) {
+	$post = get_post( $post );
+	if ( ! $post ) {
+		return true;
+	}
+	if ( 'sunshine-gallery' === $post->post_type ) {
+		return sunshine_get_gallery( $post )->can_access();
+	}
+	if ( 'attachment' === $post->post_type && sunshine_rest_is_gallery_image( $post->ID ) ) {
+		return sunshine_get_image( $post )->can_access();
+	}
+	return true;
+}
+
+add_filter( 'oembed_response_data', 'sunshine_oembed_response_data', 10, 2 );
+/**
+ * The oEmbed endpoint hands out a link to the photo, so it follows the same rule as the embed view.
+ *
+ * @param array   $data The oEmbed response.
+ * @param WP_Post $post The post being embedded.
+ * @return array|false False makes the endpoint answer "not found".
+ */
+function sunshine_oembed_response_data( $data, $post ) {
+	if ( ! sunshine_can_show_outside_sunshine( $post ) ) {
+		return false;
+	}
+	return $data;
+}
+
+add_action( 'pre_get_posts', 'sunshine_hide_gallery_lists', 999 );
+/**
+ * Galleries have no WordPress list pages of their own (no archive), but WordPress still answers
+ * ?post_type=sunshine-gallery with a list, a search or a feed of every gallery, private and
+ * Direct URL ones included. Sunshine's own gallery lists don't use the main query, so galleries are
+ * taken out of it and any other post types in the same list stay. Runs late so it sees galleries
+ * other plugins add to the query.
+ *
+ * @param WP_Query $query The query.
+ */
+function sunshine_hide_gallery_lists( $query ) {
+	if ( is_admin() || ! $query->is_main_query() || $query->is_singular() || current_user_can( 'edit_sunshine_galleries' ) ) {
+		return;
+	}
+	$post_types = (array) $query->get( 'post_type' );
+	if ( ! in_array( 'sunshine-gallery', $post_types, true ) ) {
+		return;
+	}
+	$post_types = array_values( array_diff( $post_types, array( 'sunshine-gallery' ) ) );
+	if ( empty( $post_types ) ) {
+		$query->set( 'post__in', array( 0 ) );
+	} else {
+		$query->set( 'post_type', $post_types );
+	}
+}
+
+add_filter( 'wpseo_frontend_presenters', 'sunshine_yoast_hide_locked_images' );
+/**
+ * Yoast SEO puts a locked gallery's cover or photo in its share tags and schema, even while
+ * Sunshine shows the password, email or login screen. Leave those out until the visitor gets in.
+ *
+ * @param array $presenters Yoast's presenter objects.
+ * @return array
+ */
+function sunshine_yoast_hide_locked_images( $presenters ) {
+	if ( ! is_singular() || sunshine_can_show_outside_sunshine( get_queried_object() ) ) {
+		return $presenters;
+	}
+	foreach ( $presenters as $i => $presenter ) {
+		$class = get_class( $presenter );
+		if ( '\\Image_Presenter' === substr( $class, -16 ) || '\\Schema_Presenter' === substr( $class, -17 ) ) {
+			unset( $presenters[ $i ] );
+		}
+	}
+	return $presenters;
+}
+
+/*
+ * Gallery save steps. They run on every save, not only on the gallery screen, so a gallery made
+ * or changed anywhere else (the Connect API, WP-CLI, AI tools, imports) gets the same password
+ * and cover photo the screen gives it. Code that saves a gallery's settings after the post itself
+ * (as the API does) calls them again once the settings are in place.
+ */
+add_action( 'save_post', 'sunshine_make_cover_size_image', 10, 2 );
+function sunshine_make_cover_size_image( $post_id, $post = '' ) {
+
+	if ( 'sunshine-gallery' != get_post_type( $post_id ) || SPC()->get_option( 'theme_gallery' ) != 'cover' ) {
+		return;
+	}
+
+	$gallery           = sunshine_get_gallery( $post_id );
+	$featured_image_id = $gallery->get_featured_image_id();
+	if ( empty( $featured_image_id ) ) {
+		return;
+	}
+
+	$full_image_path = get_attached_file( $featured_image_id );
+	$metadata        = wp_get_attachment_metadata( $featured_image_id );
+
+	// Check if image already exists, don't remake if it does.
+	if ( ! empty( $metadata['sizes']['sunshine-cover']['file'] ) ) {
+		$existing_image_path = str_replace(
+			wp_basename( $full_image_path ),
+			wp_basename( $metadata['sizes']['sunshine-cover']['file'] ),
+			$full_image_path
+		);
+		if ( file_exists( $existing_image_path ) ) {
+			return;
+		}
+	}
+
+	// Make the new cover image and save to metadata.
+	$image_data = image_make_intermediate_size( $full_image_path, 1800, 1800, false );
+	if ( $image_data ) {
+		$metadata['sizes']['sunshine-cover'] = $image_data;
+		$metadata                            = sunshine_secure_intermediate_file_names( $metadata, $full_image_path, array( 'sunshine-cover' ) );
+	} else {
+		// No cover copy made (image smaller than 1800px or resize failed); drop any false entry older versions saved.
+		unset( $metadata['sizes']['sunshine-cover'] );
+	}
+	wp_update_attachment_metadata( $featured_image_id, $metadata );
+
+}
+
+
+add_action( 'save_post', 'sunshine_gallery_save_post', 10, 2 );
+function sunshine_gallery_save_post( $post_id, $post = '' ) {
+
+	if ( 'sunshine-gallery' != get_post_type( $post_id ) ) {
+		return;
+	}
+
+	$gallery = sunshine_get_gallery( $post_id );
+
+	// Set default password if none provided and status is password.
+	if ( $gallery->get_status() == 'password' && empty( $gallery->get_password() ) ) {
+		$gallery->update_meta_value( 'password', strtoupper( sunshine_random_string( 10 ) ) );
+	}
+
+	if ( SPC()->get_option( 'theme' ) != 'cover' ) {
+		return;
+	}
+
+	// Create cover image if using Cover theme.
+	$featured_image_id = $gallery->get_featured_image_id();
+	if ( empty( $featured_image_id ) ) {
+		return;
+	}
+
+	$full_image_path = get_attached_file( $featured_image_id );
+	$metadata        = wp_get_attachment_metadata( $featured_image_id );
+
+	// Check if image already exists, don't remake if it does.
+	if ( ! empty( $metadata['sizes']['sunshine-cover']['file'] ) ) {
+		$existing_image_path = str_replace(
+			wp_basename( $full_image_path ),
+			wp_basename( $metadata['sizes']['sunshine-cover']['file'] ),
+			$full_image_path
+		);
+		if ( file_exists( $existing_image_path ) ) {
+			return;
+		}
+	}
+
+	// Make the new cover image and save to metadata.
+	$image_data = image_make_intermediate_size( $full_image_path, 1800, 1800, false );
+	if ( $image_data ) {
+		$metadata['sizes']['sunshine-cover'] = $image_data;
+		$metadata                            = sunshine_secure_intermediate_file_names( $metadata, $full_image_path, array( 'sunshine-cover' ) );
+	} else {
+		// No cover copy made (image smaller than 1800px or resize failed); drop any false entry older versions saved.
+		unset( $metadata['sizes']['sunshine-cover'] );
+	}
+	wp_update_attachment_metadata( $featured_image_id, $metadata );
+
 }

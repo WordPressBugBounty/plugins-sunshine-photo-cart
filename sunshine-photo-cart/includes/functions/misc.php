@@ -11,29 +11,77 @@ COMMON FUNCTIONS
  */
 function sunshine_log( $message = '', $pre = '' ) {
 	if ( WP_DEBUG === true ) {
-		/*
-		$backtrace = debug_backtrace();
-		error_log( print_r( $backtrace, 1 ) );
-		return;
-		//error_log( '*** ' . basename( $backtrace[0]['file'] ) . ', Line ' . $backtrace[0]['line'] );
-		$i = '';
-		foreach ( $backtrace as $b ) {
-			$i .= '*';
-			error_log( $i . ': ' . basename( $b['file'] ) . ', Line ' . $b['line'] );
-		}
-		*/
 		if ( $pre ) {
-			error_log( $pre );
+			error_log( sunshine_mask_emails( $pre ) );
 		}
 		if ( empty( $message ) ) {
 			$message = 'EMPTY';
 		}
 		if ( is_array( $message ) || is_object( $message ) ) {
-			error_log( print_r( $message, true ) );
+			error_log( sunshine_mask_emails( print_r( $message, true ) ) );
 		} else {
-			error_log( $message );
+			error_log( sunshine_mask_emails( $message ) );
 		}
 	}
+}
+
+/**
+ * Hide most of an email address, keeping a few letters as a hint of whose it is.
+ *
+ * Keeps the first letter before the @ (and the last one when there are 5 or more), the
+ * first letter of the domain and the ending: derek@wpsunshine.com becomes
+ * d***k@w***.com and bob@x.io becomes b***@x***.io. Always three stars, so the length is
+ * hidden too. A web-encoded address (derek%40wpsunshine.com) is handled the same way.
+ *
+ * @param string $email Email address.
+ * @return string
+ */
+function sunshine_mask_email( $email ) {
+	$parts = preg_split( '/@|%40/i', $email );
+	if ( count( $parts ) < 2 ) {
+		return $email;
+	}
+	$domain = array_pop( $parts );
+	$local  = implode( '@', $parts );
+
+	$masked_local = mb_substr( $local, 0, 1 ) . '***' . ( mb_strlen( $local ) >= 5 ? mb_substr( $local, -1 ) : '' );
+
+	$labels        = explode( '.', $domain );
+	$ending        = count( $labels ) > 1 ? '.' . end( $labels ) : '';
+	$masked_domain = mb_substr( $domain, 0, 1 ) . '***' . $ending;
+
+	return $masked_local . '@' . $masked_domain;
+}
+
+/**
+ * Hide every email address in a piece of text with sunshine_mask_email().
+ *
+ * Used on every log entry right before it is written, so customer emails never sit in a
+ * log file in full. Retina file names like photo@2x.jpg are left alone.
+ *
+ * @param string $text Text that may hold email addresses.
+ * @return string
+ */
+function sunshine_mask_emails( $text ) {
+	if ( ! is_string( $text ) || ( false === strpos( $text, '@' ) && false === stripos( $text, '%40' ) ) ) {
+		return $text;
+	}
+	$mask = function ( $found ) {
+		return sunshine_mask_email( $found[0] );
+	};
+
+	// Before an @, the name allows every character WordPress's is_email() does. Before a
+	// web-encoded %40, those characters would be encoded too, so a smaller set keeps the
+	// rest of the link (like ?email=) readable.
+	$pattern = '/(?:[{L}{N}!#$%&\'*+\/=?^_`{|}~.\-]+@|[{L}{N}._%+\-]+%40)(?!\d+x\.)[{L}{N}\-]+(?:\.[{L}{N}\-]+)*\.[{L}]{2,}/i';
+
+	// Letters in any language first. That fails on text that isn't valid UTF-8, such as a
+	// dump of binary data, so it falls back to plain English letters.
+	$masked = preg_replace_callback( str_replace( array( '{L}', '{N}' ), array( '\p{L}', '\p{N}' ), $pattern ) . 'u', $mask, $text );
+	if ( null === $masked ) {
+		$masked = preg_replace_callback( str_replace( array( '{L}', '{N}' ), array( 'A-Za-z', '0-9' ), $pattern ), $mask, $text );
+	}
+	return $masked;
 }
 
 /**
@@ -44,14 +92,11 @@ function sunshine_log( $message = '', $pre = '' ) {
  * @return void
  */
 function sunshine_dump_var( $var, $echo = true ) {
+	// Escape the dump before it is shown.
+	$content = '<pre>' . esc_html( print_r( $var, true ) ) . '</pre>';
 	if ( $echo ) {
-		echo '<pre>';
-		print_r( $var );
-		echo '</pre>';
+		echo $content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
 	} else {
-		$content  = '<pre>';
-		$content .= print_r( $var, true );
-		$content .= '</pre>';
 		return $content;
 	}
 }
@@ -191,8 +236,8 @@ function sunshine_in_array_r( $needle, $haystack, $strict = false ) {
  *
  * Each pattern can be an exact code (90210), a wildcard prefix (902* matches
  * anything starting with 902, including zip+4 and alphanumeric codes like CB23*),
- * or a numeric range (90210...99000 matches any code between the two numbers; a US
- * ZIP+4 such as 90250-1234 is compared by its first 5 digits).
+ * or a numeric range (90210...99000 matches any code between the two numbers). A US
+ * ZIP+4 such as 90250-1234 belongs to its 5 digit ZIP, so it matches 90250 and ranges too.
  * Both the postcode and patterns are uppercased and space-stripped before comparing.
  *
  * @since 3.6.12
@@ -209,7 +254,8 @@ function sunshine_postcode_matches( $postcode, $patterns ) {
 
 	$patterns = explode( ',', strtoupper( str_replace( ' ', '', $patterns ) ) );
 
-	// A US ZIP+4 (80250-1234) belongs to its 5 digit ZIP, so ranges compare those 5 digits.
+	// A US ZIP+4 (80250-1234) belongs to its 5 digit ZIP, so exact codes and ranges also try
+	// those 5 digits.
 	$range_postcode = preg_match( '/^(\d{5})-?\d{4}$/', $postcode, $zip ) ? $zip[1] : $postcode;
 
 	foreach ( $patterns as $pattern ) {
@@ -237,8 +283,8 @@ function sunshine_postcode_matches( $postcode, $patterns ) {
 			continue;
 		}
 
-		// Exact match.
-		if ( $postcode === $pattern ) {
+		// Exact match: 80250 matches 80250 and 80250-1234.
+		if ( $postcode === $pattern || $range_postcode === $pattern ) {
 			return true;
 		}
 	}

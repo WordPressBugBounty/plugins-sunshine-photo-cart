@@ -1,4 +1,14 @@
 <?php
+/**
+ * The address part for the order received page, like "receipt" in /checkout/receipt/42.
+ *
+ * Every place that builds, registers or reads that address uses this, so they can't disagree
+ * when the setting is empty.
+ */
+function sunshine_get_order_received_endpoint() {
+	return SPC()->get_option( 'endpoint_order_received', SUNSHINE_PHOTO_CART_ORDER_RECEIVED_ENDPOINT );
+}
+
 function sunshine_get_orders( $args = array(), $mode = 'live' ) {
 
 	$orders = get_posts( sunshine_get_order_query_args( $args, $mode ) );
@@ -102,6 +112,37 @@ function sunshine_get_order( $order_id = 0 ) {
 	return new SPC_Order( $order_id );
 }
 
+/**
+ * The order with a given order number, the one customers see as "Order #1234". A store using
+ * Settings' next order number keeps that number in order_number; other orders use their ID.
+ *
+ * @param int|string $number The order number.
+ * @return SPC_Order|false
+ */
+function sunshine_get_order_by_number( $number ) {
+	$number = absint( $number );
+	if ( ! $number ) {
+		return false;
+	}
+	$ids = get_posts(
+		array(
+			'post_type'      => 'sunshine-order',
+			'post_status'    => 'any',
+			'fields'         => 'ids',
+			'posts_per_page' => 2,
+			'meta_key'       => 'order_number', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_query_meta_key
+			'meta_value'     => $number, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_query_meta_value
+		)
+	);
+	if ( 1 === count( $ids ) ) {
+		return new SPC_Order( $ids[0] );
+	}
+	if ( 'sunshine-order' === get_post_type( $number ) && ! get_post_meta( $number, 'order_number', true ) ) {
+		return new SPC_Order( $number );
+	}
+	return false;
+}
+
 function sunshine_get_order_statuses( $format = 'key' ) {
 	$terms = get_terms(
 		array(
@@ -158,6 +199,27 @@ function sunshine_order_is_paid( $status ) {
 }
 
 /**
+ * An order marked paid by hand (a cheque, a charge approved after a review, a payment
+ * notice that never arrived) is finished the same way checkout finishes a paid order, so
+ * its gift card, store credit and code uses are taken and the receipt is sent. Orders
+ * finished already are left alone. Call this right after set_status().
+ *
+ * @param SPC_Order $order      The order whose status was just changed.
+ * @param string    $old_status The status it had before. An order that was already paid is
+ *                              left alone, so moving from one paid status to another (Processing
+ *                              to Shipped) never finishes an older order a second time.
+ */
+function sunshine_order_finish_if_paid( $order, $old_status = '' ) {
+	if ( $old_status && sunshine_order_is_paid( $old_status ) ) {
+		return;
+	}
+	if ( sunshine_order_is_paid( $order->get_status() ) && ! $order->get_meta_value( 'post_processed' ) ) {
+		$order->add_log( __( 'Order finished after being marked paid by hand', 'sunshine-photo-cart' ) );
+		SPC()->cart->post_process_order( $order, false );
+	}
+}
+
+/**
  * Payment methods call this when they refuse a payment, payment notice or confirmation because
  * it doesn't pay the order: wrong amount, wrong currency, made for another order, paid to another
  * account, or it couldn't be confirmed. They add their own order note first; this only tells
@@ -175,7 +237,7 @@ function sunshine_order_payment_problem( $order, $reason, $payment_method_id = '
 }
 
 function sunshine_order_statuses_completed() {
-	return apply_filters( 'sunshine_order_statuses_paid', array( 'pickup', 'shipped' ) );
+	return apply_filters( 'sunshine_order_statuses_completed', array( 'pickup', 'shipped' ) );
 }
 
 /**
@@ -335,3 +397,125 @@ function sunshine_delete_order_lines( $post_id ) {
 	$wpdb->delete( $wpdb->prefix . 'sunshine_order_items', array( 'order_id' => $post_id ), array( '%d' ) );
 }
 add_action( 'before_delete_post', 'sunshine_delete_order_lines' );
+
+/**
+ * Carriers whose tracking page can be linked from the tracking number alone, as name => link,
+ * with %s where the number goes.
+ *
+ * @return array
+ */
+function sunshine_get_tracking_carriers() {
+	$carriers = array(
+		'UPS'   => 'https://www.ups.com/track?tracknum=%s',
+		'USPS'  => 'https://tools.usps.com/go/TrackConfirmAction?tLabels=%s',
+		'FedEx' => 'https://www.fedex.com/fedextrack/?trknbr=%s',
+		'DHL'   => 'https://www.dhl.com/global-en/home/tracking.html?tracking-id=%s',
+	);
+	return apply_filters( 'sunshine_tracking_carriers', $carriers );
+}
+
+/**
+ * The name in sunshine_get_tracking_carriers() that matches a carrier, ignoring case.
+ *
+ * @param string $carrier Carrier name.
+ * @return string The matching name, or '' when there's no link for it.
+ */
+function sunshine_get_tracking_carrier( $carrier ) {
+	foreach ( array_keys( sunshine_get_tracking_carriers() ) as $name ) {
+		if ( 0 === strcasecmp( $name, trim( (string) $carrier ) ) ) {
+			return $name;
+		}
+	}
+	return '';
+}
+
+/**
+ * The link to track a package: the one saved with it, or one built from its carrier and number.
+ *
+ * @param array $package A package from SPC_Order::get_tracking().
+ * @return string
+ */
+function sunshine_get_tracking_url( $package ) {
+	if ( ! empty( $package['tracking_url'] ) ) {
+		return $package['tracking_url'];
+	}
+	if ( empty( $package['carrier'] ) || empty( $package['tracking_number'] ) ) {
+		return '';
+	}
+	$carriers = sunshine_get_tracking_carriers();
+	$name     = sunshine_get_tracking_carrier( $package['carrier'] );
+	return $name ? sprintf( $carriers[ $name ], rawurlencode( trim( $package['tracking_number'] ) ) ) : '';
+}
+
+/**
+ * The carrier a tracking number or a carrier's name points to, for text from a shipping app such
+ * as "USPS Priority Mail", "fedex_ground" or "stamps_com". When the text names none of
+ * sunshine_get_tracking_carriers(), the number's pattern is tried.
+ *
+ * @param string $text   Carrier or service name, can be empty.
+ * @param string $number Tracking number, can be empty.
+ * @return string A name from sunshine_get_tracking_carriers(), or ''.
+ */
+function sunshine_guess_tracking_carrier( $text, $number = '' ) {
+	$name = sunshine_get_tracking_carrier( $text );
+	if ( $name ) {
+		return $name;
+	}
+	$words = array(
+		'USPS'  => array( 'usps', 'stampscom', 'postalservice' ),
+		'FedEx' => array( 'fedex' ),
+		'DHL'   => array( 'dhl' ),
+		'UPS'   => array( 'ups' ),
+	);
+	$plain = preg_replace( '/[^a-z]/', '', strtolower( (string) $text ) );
+	foreach ( $words as $carrier => $list ) {
+		foreach ( $list as $word ) {
+			if ( '' !== $plain && 0 === strpos( $plain, $word ) ) {
+				return sunshine_get_tracking_carrier( $carrier );
+			}
+		}
+	}
+	if ( '' !== trim( (string) $text ) ) {
+		return '';
+	}
+	$number   = strtoupper( preg_replace( '/\s+/', '', (string) $number ) );
+	$patterns = array(
+		'UPS'   => '/^1Z[0-9A-Z]{16}$/',
+		'USPS'  => '/^(420\d{5})?9[1-5]\d{18,24}$/',
+		'FedEx' => '/^(\d{12}|\d{15})$/',
+		'DHL'   => '/^\d{10}$/',
+	);
+	foreach ( $patterns as $carrier => $pattern ) {
+		if ( preg_match( $pattern, $number ) ) {
+			return sunshine_get_tracking_carrier( $carrier );
+		}
+	}
+	return '';
+}
+
+/**
+ * Whether an order is at a point where tracking means something: not waiting for payment, and
+ * not failed, cancelled or refunded.
+ *
+ * @param SPC_Order $order The order.
+ * @return bool
+ */
+function sunshine_order_can_show_tracking( $order ) {
+	return ! in_array( $order->get_status(), array( 'pending', 'failed', 'cancelled', 'refunded' ), true );
+}
+
+/**
+ * Tracking in the Order Status Update email and a resent receipt, when the order has some. Left
+ * out while an order is waiting for payment, or once it failed, was cancelled or refunded.
+ *
+ * @param SPC_Order $order The order.
+ */
+function sunshine_email_order_tracking( $order ) {
+	$tracking = $order->get_tracking();
+	if ( empty( $tracking ) || ! sunshine_order_can_show_tracking( $order ) ) {
+		return;
+	}
+	sunshine_get_template( 'email/order-tracking', array( 'tracking' => $tracking ) );
+}
+add_action( 'sunshine_email_order_status', 'sunshine_email_order_tracking' );
+add_action( 'sunshine_email_order_receipt', 'sunshine_email_order_tracking' );

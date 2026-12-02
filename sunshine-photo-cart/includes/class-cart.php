@@ -154,13 +154,13 @@ class SPC_Cart {
 
 			if ( array_key_exists( 'shipping_method', $this->data ) && array_key_exists( $this->data['shipping_method'], $allowed_shipping_methods ) ) {
 				$this->set_shipping_method( $this->data['shipping_method'] );
-			} elseif ( $this->needs_shipping() && array_key_exists( 'shipping', $delivery_methods ) && $this->delivery_method && $this->delivery_method->get_id() === 'shipping' && count( $allowed_shipping_methods ) === 1 ) {
-				$only_instance_id = array_key_first( $allowed_shipping_methods );
-				$only_method      = sunshine_get_shipping_method_by_instance( $only_instance_id );
-				// Don't auto-select a pickup-style method when the customer chose Ship —
-				// pickup instances are their own delivery method options.
-				if ( $only_method && $only_method->needs_shipping_address() ) {
-					$this->set_shipping_method( $only_instance_id );
+			} elseif ( $this->needs_shipping() && array_key_exists( 'shipping', $delivery_methods ) && $this->delivery_method && $this->delivery_method->get_id() === 'shipping' ) {
+				// When the customer chose Ship and only one shipping rate is offered, pick it, as the
+				// Shipping Method step does, so the order summary shows its price right away.
+				// Pickup locations don't count: they are their own delivery method options.
+				$ship_methods = sunshine_get_allowed_ship_to_address_methods( $allowed_shipping_methods );
+				if ( 1 === count( $ship_methods ) ) {
+					$this->set_shipping_method( reset( $ship_methods ) );
 				}
 			}
 		}
@@ -1419,6 +1419,17 @@ class SPC_Cart {
 		return false;
 	}
 
+	/**
+	 * What the customer is told when no shipping method can be offered. A method that prices
+	 * shipping live, such as a print lab's, can say when the lab couldn't be reached, so the
+	 * customer isn't told to fix an address that is fine.
+	 *
+	 * @return string
+	 */
+	public function get_shipping_unavailable_message() {
+		return apply_filters( 'sunshine_checkout_shipping_unavailable_message', __( 'Sorry, shipping is not available to the address you entered. Please double check the address or try a different shipping address.', 'sunshine-photo-cart' ) );
+	}
+
 	public function needs_shipping() {
 
 		if ( empty( $this->cart ) ) {
@@ -1938,7 +1949,7 @@ class SPC_Cart {
 						array(
 							'id'   => 'shipping_method_unavailable_notice',
 							'type' => 'html',
-							'html' => '<p class="sunshine--checkout--shipping-method-unavailable">' . esc_html__( 'Sorry, shipping is not available to the address you entered. Please double check the address or try a different shipping address.', 'sunshine-photo-cart' ) . '</p>',
+							'html' => '<p class="sunshine--checkout--shipping-method-unavailable">' . esc_html( $this->get_shipping_unavailable_message() ) . '</p>',
 						),
 					),
 				);
@@ -2441,16 +2452,8 @@ class SPC_Cart {
 		// so without this the customer could carry on to payment and only be stopped there,
 		// away from the message telling them what to do about it.
 		if ( 'shipping_method' === $this->active_section && $this->needs_shipping() ) {
-			$has_ship_option = false;
-			foreach ( (array) sunshine_get_allowed_shipping_methods() as $instance_id => $allowed_shipping_method ) {
-				$this_shipping_method = sunshine_get_shipping_method_by_instance( $instance_id );
-				if ( $this_shipping_method && $this_shipping_method->needs_shipping_address() ) {
-					$has_ship_option = true;
-					break;
-				}
-			}
-			if ( ! $has_ship_option ) {
-				$this->add_error( __( 'Sorry, shipping is not available to the address you entered. Please double check the address or try a different shipping address.', 'sunshine-photo-cart' ) );
+			if ( ! sunshine_get_allowed_ship_to_address_methods() ) {
+				$this->add_error( $this->get_shipping_unavailable_message() );
 			}
 		}
 
@@ -2735,12 +2738,20 @@ class SPC_Cart {
 			$order->update_meta_value( 'customer_id', get_current_user_id() );
 		}
 
-		if ( ! empty( $_POST['customer_notes'] ) ) {
-			$order->update_meta_value( 'customer_notes', sanitize_textarea_field( $_POST['customer_notes'] ) );
-		}
-
 		// Setting all various meta data including delivery method, shipping method, payment method.
 		$data = $this->get_checkout_data();
+
+		// A note only counts when the store shows the Notes field. The checkout steps keep every
+		// field's value in the session, shown or not, so a hidden note is blanked here too. That
+		// also clears a note left from an earlier try at this same order. When it is shown, the
+		// note sent with the order is the newest, and keeps its line breaks, so it wins over the
+		// session's copy. The loop below saves whichever is in $data.
+		$notes_field = $this->get_checkout_field( 'customer_notes' );
+		if ( ! $notes_field || ! $this->is_checkout_field_visible( $notes_field, $data ) ) {
+			$data['customer_notes'] = '';
+		} elseif ( isset( $_POST['customer_notes'] ) ) {
+			$data['customer_notes'] = sanitize_textarea_field( wp_unslash( $_POST['customer_notes'] ) );
+		}
 
 		// The customer said their billing address is the same as where the order is going, so
 		// copy it across. Only the address fields are copied -- matching on the shipping_

@@ -184,7 +184,7 @@ class SPC_Order_Item extends SPC_Cart_Item {
 		if ( ! empty( $this->image ) ) {
 			$image_url = $this->image->get_image_url( $size );
 		}
-		if ( empty( $image_url ) && $this->product->exists() ) {
+		if ( empty( $image_url ) && ! empty( $this->product ) && $this->product->exists() ) {
 			$image_url = $this->product->get_image_url( $size );
 		}
 		$image_url = apply_filters( 'sunshine_order_item_image_url', $image_url, $this );
@@ -326,14 +326,11 @@ class SPC_Order_Item extends SPC_Cart_Item {
 
 	public function set_options_total() {
 		if ( ! empty( $this->meta['options'] ) ) {
-			sunshine_log( $this->meta['options'], 'options' );
 			foreach ( $this->meta['options'] as $option_item ) {
 				if ( ! empty( $option_item['price'] ) ) {
-					sunshine_log( '$ option_item[price]: ' . $option_item['price'] );
 					$this->options_total += $option_item['price'];
 				}
 			}
-			sunshine_log( '$$$ Options total: ' . $this->options_total );
 		}
 	}
 

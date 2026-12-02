@@ -1,4 +1,20 @@
 <?php
+
+/**
+ * Hide every field in a list. Tabs with one page per item (payment methods, shipping methods,
+ * emails, print labs) keep every item's fields in the form, so saving one item's page doesn't
+ * erase the others' settings, and hide all but the item being viewed.
+ *
+ * @param array $fields Settings fields.
+ * @return array The same fields with the hidden class added.
+ */
+function sunshine_settings_hide_fields( $fields ) {
+	foreach ( $fields as $key => $field ) {
+		$fields[ $key ]['class'] = ( ! empty( $field['class'] ) ) ? $field['class'] . ' hidden' : 'hidden';
+	}
+	return $fields;
+}
+
 function sunshine_get_settings_fields() {
 	/* GENERAL */
 
@@ -271,9 +287,9 @@ function sunshine_get_settings_fields() {
 		'id'          => 'endpoint_order_received',
 		'type'        => 'text',
 		'callback'    => 'sanitize_title_with_dashes',
-		'description' => 'Current order URL example: <pre style="display: inline;">' . trailingslashit( sunshine_get_page_permalink( 'checkout' ) ) . '<strong>' . SPC()->get_option( 'endpoint_order_received', 'receipt' ) . '</strong>/42</pre>',
+		'description' => 'Current order URL example: <pre style="display: inline;">' . trailingslashit( sunshine_get_page_permalink( 'checkout' ) ) . '<strong>' . sunshine_get_order_received_endpoint() . '</strong>/42</pre>',
 		'required'    => true,
-		'default'     => 'order-received',
+		'default'     => SUNSHINE_PHOTO_CART_ORDER_RECEIVED_ENDPOINT,
 	);
 	$pages_fields['2300'] = array(
 		'name'        => __( 'Store', 'sunshine-photo-cart' ),
@@ -428,14 +444,6 @@ function sunshine_get_settings_fields() {
 		'name' => __( 'Features', 'sunshine-photo-cart' ),
 		'type' => 'header',
 	);
-	$galleries_fields['1510'] = array(
-		'name'          => __( 'Image Theft Prevention', 'sunshine-photo-cart' ),
-		'id'            => 'disable_right_click',
-		'type'          => 'checkbox',
-		'description'   => __( 'Enabling this option will disable the right click menu and also not allow images to be dragged/dropped to the desktop. NOT a 100% effective method, but should stop most people. Is NOT used for admin users.', 'sunshine-photo-cart' ),
-		'options'       => array( 1 ),
-		'documentation' => 'https://www.sunshinephotocart.com/docs/image-protection/',
-	);
 	$galleries_fields['1520'] = array(
 		'name'          => __( 'Proofing Only', 'sunshine-photo-cart' ),
 		'id'            => 'proofing',
@@ -490,31 +498,25 @@ function sunshine_get_settings_fields() {
 		'type'        => 'checkbox',
 		'description' => __( 'Enabling this option will attempt to block search engine bots from crawling and indexing galleries and images', 'sunshine-photo-cart' ),
 	);
-
-	$galleries_fields['1600'] = array(
-		'id'          => 'gallery_terms_header',
-		'name'        => __( 'Gallery Terms', 'sunshine-photo-cart' ),
-		'type'        => 'header',
-		'description' => __( 'Ask visitors to agree to your terms before they see a gallery\'s photos, and keep a record of who agreed and when. This discourages people from saving photos or removing watermarks, but it can\'t stop someone from taking a screenshot or using an AI tool.', 'sunshine-photo-cart' ),
-	);
-	$galleries_fields['1610'] = array(
-		'name'        => __( 'Require terms by default', 'sunshine-photo-cart' ),
-		'id'          => 'gallery_terms',
+	$galleries_fields['1595'] = array(
+		'name'        => __( 'Home screen app', 'sunshine-photo-cart' ),
+		'id'          => 'gallery_app',
 		'type'        => 'checkbox',
-		'description' => __( 'Galleries set to "Default" ask visitors to agree to the terms below. Each gallery can also turn this on or off for itself.', 'sunshine-photo-cart' ),
+		'description' => __( 'Clients can add a gallery to their phone\'s home screen. It opens full screen with its own icon, like an app.', 'sunshine-photo-cart' ),
 	);
-	$galleries_fields['1620'] = array(
-		'name'        => __( 'Terms', 'sunshine-photo-cart' ),
-		'id'          => 'gallery_terms_text',
-		'type'        => 'wysiwyg',
-		'default'     => sunshine_get_gallery_terms_default_text(),
-		'description' => __( 'Changing this asks everyone to agree again, since they agreed to different wording.', 'sunshine-photo-cart' ),
-	);
-	$galleries_fields['1630'] = array(
-		'name'        => __( 'Don\'t ask guests for an email', 'sunshine-photo-cart' ),
-		'id'          => 'gallery_terms_no_email',
-		'type'        => 'checkbox',
-		'description' => __( 'By default, visitors who aren\'t logged in also give their email address when they agree, so every agreement shows who it was. Without an email, Sunshine can\'t record who agreed.', 'sunshine-photo-cart' ),
+	$galleries_fields['1596'] = array(
+		'name'        => __( 'App Icon', 'sunshine-photo-cart' ),
+		'id'          => 'gallery_app_icon',
+		'type'        => 'image',
+		'description' => __( 'Shown on the home screen for every gallery. Use a square image at least 512 pixels wide. Without one, each gallery uses its featured image.', 'sunshine-photo-cart' ),
+		'conditions'  => array(
+			array(
+				'compare' => '==',
+				'value'   => '1',
+				'field'   => 'gallery_app',
+				'action'  => 'show',
+			),
+		),
 	);
 
 	$galleries_fields['2000'] = array(
@@ -833,6 +835,167 @@ function sunshine_get_settings_fields() {
 		'description' => __( 'Choose where the selection tray appears on the page', 'sunshine-photo-cart' ),
 	);
 
+	$galleries_fields['5900'] = array(
+		'id'          => 'gallery_terms_header',
+		'name'        => __( 'Gallery Terms', 'sunshine-photo-cart' ),
+		'type'        => 'header',
+		'description' => __( 'Ask visitors to agree to your terms before they see a gallery\'s photos, and keep a record of who agreed and when. This discourages people from saving photos or removing watermarks, but it can\'t stop someone from taking a screenshot or using an AI tool.', 'sunshine-photo-cart' ),
+	);
+	$galleries_fields['5910'] = array(
+		'name'        => __( 'Require terms by default', 'sunshine-photo-cart' ),
+		'id'          => 'gallery_terms',
+		'type'        => 'checkbox',
+		'description' => __( 'Galleries set to "Default" ask visitors to agree to the terms below. Each gallery can also turn this on or off for itself.', 'sunshine-photo-cart' ),
+	);
+	$galleries_fields['5920'] = array(
+		'name'        => __( 'Terms', 'sunshine-photo-cart' ),
+		'id'          => 'gallery_terms_text',
+		'type'        => 'wysiwyg',
+		'default'     => sunshine_get_gallery_terms_default_text(),
+		'description' => __( 'Changing this asks everyone to agree again. While Image Protection records attempts, a line about it is added at the end.', 'sunshine-photo-cart' ),
+	);
+	$galleries_fields['5930'] = array(
+		'name'        => __( 'Don\'t ask guests for an email', 'sunshine-photo-cart' ),
+		'id'          => 'gallery_terms_no_email',
+		'type'        => 'checkbox',
+		'description' => __( 'By default, visitors who aren\'t logged in also give their email address when they agree, so every agreement shows who it was. Without an email, Sunshine can\'t record who agreed.', 'sunshine-photo-cart' ),
+	);
+
+	$galleries_fields['6000'] = array(
+		'id'          => 'image_protection_header',
+		'name'        => __( 'Image Protection', 'sunshine-photo-cart' ),
+		'type'        => 'header',
+		'description' => sprintf(
+			/* translators: %s is a link to the help doc */
+			__( 'Show a notice when someone tries to screenshot, save or print your photos. It\'s hidden while you\'re logged in as an admin. %s', 'sunshine-photo-cart' ),
+			'<a href="https://www.sunshinephotocart.com/docs/image-protection/" target="_blank">' . esc_html__( 'How it works', 'sunshine-photo-cart' ) . '</a>'
+		),
+	);
+	$galleries_fields['6010'] = array(
+		'name'          => __( 'Protect all galleries', 'sunshine-photo-cart' ),
+		'id'            => 'disable_right_click',
+		'type'          => 'checkbox',
+		'description'   => __( 'Each gallery can also turn this on or off for itself.', 'sunshine-photo-cart' ),
+		'options'       => array( 1 ),
+		'documentation' => 'https://www.sunshinephotocart.com/docs/image-protection/',
+	);
+	$galleries_fields['6012'] = array(
+		'name'        => __( 'Record attempts', 'sunshine-photo-cart' ),
+		'id'          => 'protection_log',
+		'type'        => 'checkbox',
+		'description' => sprintf(
+			/* translators: 1: link to the site's privacy policy, 2: link to the help doc */
+			__( 'Saves who tried, on which photo and when, on each gallery\'s Protection Log tab. Turn on Gallery Terms so visitors are told first, and mention it in %1$s. %2$s', 'sunshine-photo-cart' ),
+			sunshine_protection_privacy_policy_link(),
+			'<a href="https://www.sunshinephotocart.com/docs/image-protection/#recording-attempts-in-the-eu-and-uk" target="_blank">' . esc_html__( 'Privacy notes', 'sunshine-photo-cart' ) . '</a>'
+		),
+		'options'     => array( 1 ),
+	);
+	$galleries_fields['6014'] = array(
+		'name'        => __( 'Save IP addresses', 'sunshine-photo-cart' ),
+		'id'          => 'protection_log_ip',
+		'type'        => 'checkbox',
+		'description' => __( 'Only for guests who didn\'t log in or give an email.', 'sunshine-photo-cart' ),
+		'options'     => array( 1 ),
+		'conditions'  => array(
+			array(
+				'compare' => '==',
+				'value'   => '1',
+				'field'   => 'protection_log',
+				'action'  => 'show',
+			),
+		),
+	);
+	$galleries_fields['6020'] = array(
+		'name'        => __( 'Notice', 'sunshine-photo-cart' ),
+		'id'          => 'protection_notice',
+		'type'        => 'wysiwyg',
+		'default'     => sunshine_get_protection_notice_default_text(),
+		'description' => __( 'Also printed in place of the page.', 'sunshine-photo-cart' ),
+	);
+	$galleries_fields['6030'] = array(
+		'name'        => __( 'Blur photos when the page is in the background', 'sunshine-photo-cart' ),
+		'id'          => 'protection_focus_blur',
+		'type'        => 'checkbox',
+		'description' => __( 'Catches some screenshot and screen recording tools.', 'sunshine-photo-cart' ),
+		'options'     => array( 1 ),
+	);
+	$galleries_fields['6040'] = array(
+		'name'        => __( 'Blur part of each photo on phones and tablets', 'sunshine-photo-cart' ),
+		'id'          => 'protection_blur',
+		'type'        => 'select',
+		'options'     => array(
+			''      => __( 'Off', 'sunshine-photo-cart' ),
+			'all'   => __( 'Gallery and photo pages', 'sunshine-photo-cart' ),
+			'image' => __( 'Photo pages only', 'sunshine-photo-cart' ),
+		),
+		'description' => __( 'Phones can\'t report screenshots, so part of each photo stays blurred. Visitors tap a photo to move the blur.', 'sunshine-photo-cart' ),
+	);
+	$blur_on = array(
+		array(
+			'compare' => '!=',
+			'value'   => '',
+			'field'   => 'protection_blur',
+			'action'  => 'show',
+		),
+	);
+	$galleries_fields['6050'] = array(
+		'name'       => __( 'Blur shape', 'sunshine-photo-cart' ),
+		'id'         => 'protection_blur_type',
+		'type'       => 'radio',
+		'default'    => 'radial',
+		'options'    => array(
+			'radial'   => __( 'Around a clear circle', 'sunshine-photo-cart' ),
+			'vertical' => __( 'One side', 'sunshine-photo-cart' ),
+			'diagonal' => __( 'One corner half', 'sunshine-photo-cart' ),
+		),
+		'conditions' => $blur_on,
+	);
+	$galleries_fields['6060'] = array(
+		'name'       => __( 'How much is blurred', 'sunshine-photo-cart' ),
+		'id'         => 'protection_blur_amount',
+		'type'       => 'select',
+		'default'    => '50',
+		'options'    => array(
+			'35' => __( 'About a third', 'sunshine-photo-cart' ),
+			'50' => __( 'About half', 'sunshine-photo-cart' ),
+			'65' => __( 'About two thirds', 'sunshine-photo-cart' ),
+		),
+		'conditions' => $blur_on,
+	);
+	$galleries_fields['6070'] = array(
+		'name'       => __( 'Preview', 'sunshine-photo-cart' ),
+		'id'         => 'protection_blur_preview',
+		'type'       => 'html',
+		'html'       => sunshine_protection_blur_preview_html(),
+		'conditions' => $blur_on,
+	);
+	$galleries_fields['6080'] = array(
+		'name'        => __( 'Explain the blur', 'sunshine-photo-cart' ),
+		'id'          => 'protection_blur_banner',
+		'type'        => 'checkbox',
+		'description' => __( 'Shows a note above the photos saying why they\'re blurred.', 'sunshine-photo-cart' ),
+		'options'     => array( 1 ),
+		'conditions'  => $blur_on,
+	);
+	$galleries_fields['6090'] = array(
+		'name'       => __( 'Note', 'sunshine-photo-cart' ),
+		'id'         => 'protection_blur_banner_text',
+		'type'       => 'textarea',
+		'default'    => sunshine_get_protection_banner_default_text(),
+		'conditions' => array_merge(
+			$blur_on,
+			array(
+				array(
+					'compare' => '==',
+					'value'   => '1',
+					'field'   => 'protection_blur_banner',
+					'action'  => 'show',
+				),
+			)
+		),
+	);
+
 	$galleries_fields = apply_filters( 'sunshine_options_galleries', $galleries_fields );
 	if ( ! empty( $galleries_fields ) ) {
 		ksort( $galleries_fields );
@@ -1061,10 +1224,8 @@ function sunshine_get_settings_fields() {
 		foreach ( $payment_methods as $id => $payment_method ) {
 			$payment_method_fields = apply_filters( 'sunshine_options_payment_method_' . $id, array() );
 			if ( ! empty( $payment_method_fields ) ) {
-				foreach ( $payment_method_fields as &$field ) {
-					if ( empty( $_GET['payment_method'] ) || ( isset( $_GET['payment_method'] ) && $_GET['payment_method'] != $id ) ) {
-						$field['class'] = ( ! empty( $field['class'] ) ) ? $field['class'] . ' hidden' : 'hidden';
-					}
+				if ( empty( $_GET['payment_method'] ) || ( isset( $_GET['payment_method'] ) && $_GET['payment_method'] != $id ) ) {
+					$payment_method_fields = sunshine_settings_hide_fields( $payment_method_fields );
 				}
 			}
 			$payment_fields = array_merge( $payment_fields, $payment_method_fields );
@@ -1103,10 +1264,8 @@ function sunshine_get_settings_fields() {
 		foreach ( $available_shipping_methods as $instance_id => $shipping_method ) {
 			$shipping_method_fields = apply_filters( 'sunshine_options_shipping_method_' . $shipping_method['id'], array(), $instance_id );
 			if ( ! empty( $shipping_method_fields ) ) {
-				foreach ( $shipping_method_fields as &$field ) {
-					if ( empty( $_GET['instance_id'] ) || ( isset( $_GET['instance_id'] ) && $_GET['instance_id'] != $instance_id ) ) {
-						$field['class'] = ( ! empty( $field['class'] ) ) ? $field['class'] . ' hidden' : 'hidden';
-					}
+				if ( empty( $_GET['instance_id'] ) || ( isset( $_GET['instance_id'] ) && $_GET['instance_id'] != $instance_id ) ) {
+					$shipping_method_fields = sunshine_settings_hide_fields( $shipping_method_fields );
 				}
 			}
 			$shipping_fields = array_merge( $shipping_fields, $shipping_method_fields );
@@ -1454,10 +1613,8 @@ function sunshine_get_settings_fields() {
 		foreach ( $emails as $id => $email ) {
 			$email_item_fields = apply_filters( 'sunshine_options_email_' . $id, array() );
 			if ( ! empty( $email_item_fields ) ) {
-				foreach ( $email_item_fields as &$field ) {
-					if ( empty( $_GET['email'] ) || ( isset( $_GET['email'] ) && $_GET['email'] != $id ) ) {
-						$field['class'] = ( ! empty( $field['class'] ) ) ? $field['class'] . ' hidden' : 'hidden';
-					}
+				if ( empty( $_GET['email'] ) || ( isset( $_GET['email'] ) && $_GET['email'] != $id ) ) {
+					$email_item_fields = sunshine_settings_hide_fields( $email_item_fields );
 				}
 			}
 			$email_fields = array_merge( $email_fields, $email_item_fields );
@@ -1501,6 +1658,55 @@ function sunshine_get_settings_fields() {
 		'title'  => __( 'Integrations', 'sunshine-photo-cart' ),
 		'fields' => $integration_fields,
 	);
+
+	/* PRINT LABS */
+
+	// One tab for every print lab add-on, laid out like Payments: a list of the labs, and each lab's
+	// own settings on its page (&print_lab=whcc). Fields of the labs not being viewed are hidden.
+	$print_labs  = sunshine_get_print_labs();
+	$current_lab = ( isset( $_GET['print_lab'] ) ) ? sanitize_key( $_GET['print_lab'] ) : '';
+	if ( ! isset( $print_labs[ $current_lab ] ) ) {
+		$current_lab = '';
+	}
+
+	$print_lab_fields = array();
+	if ( ! empty( $print_labs ) && '' === $current_lab ) {
+		$print_lab_fields[] = array(
+			'name'    => '',
+			'id'      => 'print_labs_wrapper',
+			'type'    => 'print_labs',
+			'options' => $print_labs,
+		);
+	}
+	foreach ( $print_labs as $lab_id => $lab ) {
+		$lab_fields = apply_filters( 'sunshine_options_print_lab_' . $lab_id, array() );
+		if ( empty( $lab_fields ) || ! is_array( $lab_fields ) ) {
+			continue;
+		}
+		ksort( $lab_fields );
+		array_unshift(
+			$lab_fields,
+			array(
+				'id'   => 'print_lab_' . $lab_id . '_header',
+				'name' => ! empty( $lab['name'] ) ? $lab['name'] : $lab_id,
+				'type' => 'header',
+			)
+		);
+		if ( $lab_id !== $current_lab ) {
+			$lab_fields = sunshine_settings_hide_fields( $lab_fields );
+		}
+		$print_lab_fields = array_merge( $print_lab_fields, array_values( $lab_fields ) );
+	}
+
+	// Promos for lab add-ons that aren't active are added here (see promos.php).
+	$print_lab_fields = apply_filters( 'sunshine_options_print_labs', $print_lab_fields, $print_labs, $current_lab );
+	if ( ! empty( $print_lab_fields ) ) {
+		$settings[] = array(
+			'id'     => 'print_labs',
+			'title'  => __( 'Print Labs', 'sunshine-photo-cart' ),
+			'fields' => $print_lab_fields,
+		);
+	}
 
 	$settings = apply_filters( 'sunshine_options_extra', $settings );
 
@@ -1599,6 +1805,12 @@ function sunshine_get_settings_fields() {
 		'id'   => 'privacy_retain_orders',
 		'name' => __( 'Retain completed orders', 'sunshine-photo-cart' ),
 		'type' => 'duration',
+	);
+	$privacy_fields['3250'] = array(
+		'id'          => 'privacy_retain_protection_log',
+		'name'        => __( 'Retain records of screenshot attempts', 'sunshine-photo-cart' ),
+		'type'        => 'duration',
+		'description' => __( 'From Image Protection. Leave blank to keep them until you delete them.', 'sunshine-photo-cart' ),
 	);
 	$privacy_fields['3300'] = array(
 		'id'          => 'privacy_delete_expired_galleries',

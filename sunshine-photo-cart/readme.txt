@@ -6,7 +6,7 @@ Tags: client photo gallery, photo proofing, client proofing, sell photos, client
 Requires at least: 5.9
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 3.8.2
+Stable tag: 3.8.3
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -242,6 +242,62 @@ Security is important to us. Please report security bugs through the [Patchstack
 11. Admin gallery management - Easy-to-use admin interface to create galleries, upload images, and manage your client photo galleries and photo proofing workflow.
 
 == Changelog ==
+
+= 3.8.3 - December 1, 2026 =
+* New: Add from Print Lab (Products > Add from Print Lab) adds many products at once from a print lab's catalog. Find a product, check the sizes to sell, price them all with one rule, and pick a category. Print lab add-ons that support it show up there
+* Security: A shared favorites link now stops working after 30 days, for logged-in customers too. Each share makes its own link with the favorites as they were when shared. Old share links from logged-in customers, and the older ?key= link, no longer work
+* Security: Locked photos can no longer be added to a package or multi-image product in the cart
+* Security: WordPress's own gallery lists and feeds (?post_type=sunshine-gallery) no longer list galleries to visitors
+* Security: Digital Downloads zips and Video Sales videos are no longer listed in the WordPress REST API or reachable as attachment pages
+* Security: Yoast SEO no longer shows a locked gallery's cover photo or photo in its share tags and schema
+* Security: The favorites share email only uses the sender name from the share form
+* Security: The Stripe payment return page now checks the payment's secret
+* Fix: Gallery search words and checkout notes no longer show added backslashes
+* Security: New entries in Sunshine's log files (the debug log and the error log), and the lines Sunshine adds to the WordPress debug log, now hide most of each email address, so a log sent to support doesn't show customers' emails. A few letters are kept as a hint of whose it is: derek@example.com shows as d***k@e***.com
+* Security: On block themes (or with the Alternate integration setting on), text a customer types (order notes, addresses, gallery search words) always shows as plain text on order and search pages and is never run as a shortcode. Checkout also ignores a note when the Notes field is turned off
+* Fix: Sites updating from Sunshine 2 could get stuck with the "needs the database to be updated" notice. If the update steps weren't finished on the first visit to the update page, later visits showed only the changelog. The steps now show until the update is done
+* Fix: A password gallery saved anywhere other than the gallery screen (the Connect API, WP-CLI, imports) now gets a random password when it has none, and the Cover theme's cover photo size is made, the same as a save on the gallery screen
+* Fix: Deleting a price level now puts the galleries and photos that used it back on the default price level. Before, they kept charging the deleted level's prices, which no screen could show or change
+* Change: The step that puts a new product in the default category is now a public function, `sunshine_product_set_default_category()`, so add-ons that make products can use it
+* Fix: Add-ons can now finish an order that was marked paid by hand, the same way the order screen does. The step is a public function, `sunshine_order_finish_if_paid()`
+* New: Image Protection (Settings > Galleries). When someone tries to take a screenshot, save the page or print, a notice you write reminds them the photos are copyrighted, and printing shows the notice instead of the page. On phones and tablets, part of each photo can stay blurred (around a circle, one side or one corner half), and visitors tap a photo to move the blur. Photos can also blur while the page is in the background. Each gallery can turn protection on or off
+* New: Record attempts. Each try is saved with the date, gallery, photo and who it was, shown on the new Sunshine > Protection Log page, on the gallery's Protection Log tab and on the customer's page. The notice then says it was recorded, and a line about it is added to your gallery terms so visitors know before they agree. Records are deleted after 12 months unless you change it (Settings > Privacy & Data), and are included in WordPress privacy exports and erasures
+* Change: The Image Theft Prevention setting is now "Protect all galleries" in the new Image Protection section at the bottom of Settings > Galleries, and no longer applies on order pages, so receipts can still be printed
+* New: Home screen app. Clients can add a gallery to their phone's home screen, where it opens full screen with its own icon, like an app (Settings > Galleries > Home screen app). The icon is the App Icon setting, then the gallery's featured image, then your site icon
+* Fix: On the settings screen, picking a second image (like the logo after another image) no longer puts it in the first image's spot
+* New: Tracking on every order. Pick the carrier and add the tracking number to any shipped order, and it shows in the Order Status Update email with a link to track the package. UPS, USPS, FedEx and DHL links are made from the number; for other carriers, add the link yourself. Tracking from a print lab add-on shows in the same place
+* New: Import tracking numbers for many orders at once from a CSV file, such as one your shipping app exports (Sunshine > Tools > Import tracking numbers). The columns can have any names; Sunshine works out which is which, and you can change it. You see what each row will do before anything is saved, and you can mark the orders Shipped/Completed and email each customer their tracking
+* Change: Print lab add-ons can say what went wrong at checkout when no shipping method can be offered, such as the lab being unreachable, instead of always asking the customer to check their address
+* Fix: An order whose product and photo were both deleted no longer causes a critical error on the order screen, invoice or receipt. It shows a placeholder image instead
+* Change: The Tools screen now shows its tools in a grid of boxes, like the Add-ons screen, with buttons along the top to show one group at a time (Images, Clean Up, Cloud Storage, Orders, Setup)
+* Security: WordPress embeds of a gallery or photo link (and the oEmbed link behind them) now only show galleries and photos the visitor can already open, following the gallery's password, email, terms, login and expiry settings
+* Security: A shared favorites link only shows favorites when it has a valid share key
+* Change: With the Page Builder setting on, or a block theme, photo pages use the theme's regular post template instead of a photo template of its own, so the gallery's access screens always come first
+* Fix: On phones, the Price List add-on's list shows one category per row instead of squeezing three side by side, which made pages scroll sideways
+* Fix: A ZIP+4 code like 80202-1234 matches a zip code rule for 80202, in tax rates, Local Delivery and Advanced Shipping. Before, only zip ranges and wildcards matched it
+* Fix: When only one shipping rate is offered, the checkout order summary shows it and its price right away, instead of "Select shipping method" until the customer clicks Next Step. Before, offering a pickup location too stopped it from being picked
+* Change: Add-ons can change the photo count shown after each folder in the FTP folder list, so Volume Galleries can count the photos in the folders inside it. A folder with one photo says "1 image", not "1 images"
+* Fix: Add-ons that use your Pro, Plus or Basic license key now always show that plan's end date, so the license bar no longer says they expired after your plan renewed. When the plan does expire, the bar names the plan instead of every add-on
+* New: Refresh license on your plan checks every license on the site at once, including the add-ons that use the plan's key
+* New: The Licenses screen shows which site each key is activated for and when it was last checked. When your site hasn't been able to reach sunshinephotocart.com to check a license for two weeks, it says so with the reason, and the license bar links there
+* New: The Sunshine Photo Cart part of Tools > Site Health > Info now shows each license's status, end date, last check and the site it's activated for, instead of only saying a key is there, so they're included when you copy your system info for a support ticket. Only the last 4 characters of a key are shown
+* Enhancement: Photos added to a gallery now upload 3 at a time instead of one by one, about 2.5 to 3 times faster on real hosts. The number can be changed with the `sunshine_upload_concurrency` filter
+* Fix: Photos uploaded together no longer go missing from the gallery or replace each other when their file names match, and they keep the order you picked them in when sorted by upload date
+* Fix: When the server is slow to answer and a photo is sent again, it is no longer added to the gallery twice
+* Fix: The Print Labs, Payments and Shipping list pages in Settings no longer show a Save Settings button with nothing to save
+* Fix: Changing the country at checkout no longer clears the name, street and city the customer already typed
+* Fix: Passwords with quotes, backslashes, < or % characters, or two spaces in a row now work in every Sunshine login, signup, password reset and account form, the same as on the WordPress login screen
+* Fix: Prices no longer lose digits when the Decimal Separator setting is empty, so 3000 Ft shows as 3.000 Ft instead of 3.0 Ft
+* Fix: Email templates copied into a child theme's sunshine/email folder are now used. Before, only a copy in the parent theme worked
+* Fix: Every template tag listed for an email now works: [image_name] and [gallery_name] in Image Comment, [comment] in Order Comment and [favorites_url] in Favorites (Custom Recipient). The Customer Order Receipt email now lists [receipt_link], [invoice_url] and [invoice_link]
+* Fix: The Weekly Summary email goes out at 8am in your site's time zone instead of 8am UTC. Sites that already have it set are moved to the new time once
+* Fix: The Order Status Update email no longer shows a View invoice button when invoices are turned off
+* Fix: Uploading a file that isn't a photo to a gallery (like a PDF with Digital Downloads) now says the file was saved and won't show with the photos, instead of showing nothing
+* Fix: A gallery's photo count goes down when one of its photos is deleted somewhere else, like the Media Library or WP-CLI
+* Fix: The remove icon in the cart now takes the color of the text around it instead of the theme's link color, which could hide it, and is a little bigger and easier to tap
+* Fix: After a fresh install, a photo upload or other background request in the admin is no longer sent to the setup screen. The setup screen opens on the next admin page instead
+* Fix: Tools > Site Health > Info now says NULL for a hidden key that isn't set, instead of always saying "Hidden, but present"
+* Fix: The `sunshine_order_statuses_completed` filter now works, and adding a status with the `sunshine_order_statuses_paid` filter no longer adds it to the completed statuses too
 
 = 3.8.2 - November 11, 2026 =
 * New: Gallery terms. Visitors can be asked to agree to your terms before they see a gallery's photos, such as not saving them or removing watermarks (Settings > Galleries > Gallery Terms, and a Terms option on each gallery). Sunshine keeps a record of who agreed, when, and to which wording, on the gallery and the customer's screen. Guests also give their email when they agree, unless you turn that off. This discourages copying, but it can't stop a screenshot

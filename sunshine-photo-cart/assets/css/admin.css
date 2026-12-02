@@ -235,6 +235,7 @@ body.sunshine #wpbody .wp-list-table tbody span.sunshine--id { color: var(--medi
 
 #sunshine-gallery-image-errors li { background: red; padding: 5px 10px; color: #FFF; margin: 0 0 3px 0; }
 #sunshine-gallery-image-errors li a { color: #FFF; }
+#sunshine-gallery-image-errors li.sunshine-gallery-upload-note { background: #f0f0f1; color: #1d2327; }
 
 #sunshine-gallery-image-list { display: flex; flex-wrap: wrap; max-height: 290px; overflow: scroll; }
 #sunshine-gallery-image-list li { width: 120px; position: relative; margin: 4px; background: #f8f8f8; font-size: 12px; text-align: center; }
@@ -291,6 +292,7 @@ body.sunshine #wpbody .wp-list-table tbody span.sunshine--id { color: var(--medi
 #sunshine-settings-menu li#sunshine-settings-menu-cloud_storage a:before { content: "\f14d"; }
 #sunshine-settings-menu li#sunshine-settings-menu-ai a:before { content: "\f14e"; }
 #sunshine-settings-menu li#sunshine-settings-menu-webhooks a:before { content: "\f14f"; }
+#sunshine-settings-menu li#sunshine-settings-menu-print_labs a:before { content: "\f152"; }
 #sunshine-settings-menu li#sunshine-settings-menu-privacy a:before { content: "\f105"; }
 #sunshine-settings-menu li#sunshine-settings-menu-crop-wall-preview a:before { content: "\f114"; }
 
@@ -319,7 +321,7 @@ body.sunshine #wpbody .wp-list-table tbody span.sunshine--id { color: var(--medi
 
 .sunshine-settings-section-description { margin-top: 40px; font-size: 16px; line-height: 1.5; }
 
-.sunshine-settings-section .sunshine-image-preview img { padding: 15px; background: #CCC; max-height: 125px; width: auto;  }
+.sunshine-image-preview img { padding: 15px; background: #CCC; max-height: 125px; width: auto;  }
 .sunshine-settings-section .sunshine-file-preview:has(a) { margin: 0 0 15px 0; }
 
 .sunshine .notice { margin: 0 0 30px 0; border-radius: 3px; }
@@ -466,6 +468,7 @@ input:checked + .sunshine-switch-slider:before {
 #sunshine-admin-meta-box-tab-link-products:before { content: "\f125"; }
 #sunshine-admin-meta-box-tab-link-email:before { content: "\f126"; }
 #sunshine-admin-meta-box-tab-link-terms:before { content: "\f135"; }
+#sunshine-admin-meta-box-tab-link-protection:before { content: "\f153"; }
 #sunshine-admin-meta-box-tab-link-product-options:before { content: "\f137"; }
 #sunshine-admin-meta-box-tab-link-download:before { content: "\f107"; }
 #sunshine-admin-meta-box-tab-link-downloads:before { content: "\f107"; }
@@ -542,9 +545,6 @@ tr.sunshine-meta-field-upgrade td:before { content: "\f133"; font-family: "Sunsh
 #sunshine-meta-fields-qty_discount td { padding: 5px; }
 #sunshine-meta-fields-qty_discount td input[type="number"] { width: 80px; }
 
-/* Tools */
-.sunshine-tool { border: 1px solid #F5EDE4; box-shadow: 0 1px 4px rgb(18 25 97 / 8%); border-radius: 3px; background: #FFF; margin: 40px 0 0 0; padding: 20px 40px; }
-
 #sunshine-system-info { background: #FFF; }
 
 #sunshine-progress-bar, .sunshine-progress-bar { background: var(--medium-light); height: 30px; position: relative; }
@@ -575,15 +575,28 @@ tr.sunshine-meta-field-upgrade td:before { content: "\f133"; font-family: "Sunsh
 #sunshine-footer--content p { color: #FFF; font-size: 24px; }
 #sunshine-footer--image { flex-basis: 30%; }
 
+/* Boxes: a grid of boxes, each with content on top and an actions bar at the bottom (Add-ons, Tools) */
+.sunshine--boxes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 30px; margin-top: 30px; }
+.sunshine--box { background: #FFF; border-radius: 5px; box-shadow: 0 1px 4px rgb(18 25 97 / 8%); display: flex; flex-direction: column; justify-content: space-between; }
+.sunshine--box--content { padding: 15px 35px; }
+.sunshine--box--content h2 svg,
+.sunshine--box--content h2 img { height: 26px; margin: 0 7px 0 0; vertical-align: middle; }
+.sunshine--box--content p { font-size: 16px; }
+.sunshine--box--actions { padding: 15px 35px; border-top: 1px solid var(--light); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+@media screen and (max-width: 1280px) {
+	.sunshine--boxes { grid-template-columns: 1fr 1fr; }
+}
+@media screen and (max-width: 782px) {
+	.sunshine--boxes { grid-template-columns: 1fr; }
+}
+
+/* Filters: a row of buttons that show one group of boxes at a time */
+.sunshine--filters { font-size: 14px; display: flex; flex-wrap: wrap; gap: 10px; }
+.sunshine--filters a { background: var(--light); text-decoration: none; border-radius: 5px; display: block; padding: 5px 15px; }
+.sunshine--filters a.active { background: var(--accent); color: #FFF; }
+
 /* Add-ons page */
-#sunshine--addons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 30px; margin-top: 30px; }
-#sunshine--addons li { background: #FFF; border-radius: 5px; box-shadow: 0 1px 4px rgb(18 25 97 / 8%); display: flex; flex-direction: column; justify-content: space-between; }
 #sunshine--addons .sunshine--addon--needs-upgrade { color: var(--accent); background: var(--light); font-weight: bold; padding: 5px 15px; text-align: center; display: block; font-size: 13px; text-transform: uppercase; border-radius: 5px 5px 0 0; cursor: pointer; }
-#sunshine--addons .sunshine--addon--content { padding: 15px 35px; }
-#sunshine--addons .sunshine--addon--content h2 svg,
-#sunshine--addons .sunshine--addon--content h2 img { height: 26px; margin: 0 7px 0 0; vertical-align: middle; }
-#sunshine--addons .sunshine--addon--content p { font-size: 16px; }
-#sunshine--addons .sunshine--addon--actions { padding: 15px 35px; border-top: 1px solid var(--light); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 #sunshine--addons .sunshine--addon--error { color: red; font-weight: bold; flex-basis: 100%; }
 
 .sunshine--addons--upgrade-modal { display: none; position: fixed; z-index: 999; top: 0; right: 0; bottom: 0; left: 130px; overflow-y: scroll; }
@@ -606,9 +619,6 @@ tr.sunshine-meta-field-upgrade td:before { content: "\f133"; font-family: "Sunsh
 .sunshine--addons--upgrade-modal--content--divider:before,
 .sunshine--addons--upgrade-modal--content--divider:after { content: ""; width: 200px; border-top: 1px solid #ABB3BF; height: 1px; }
 
-#sunshine--addons--categories { font-size: 14px; display: flex; gap: 10px; }
-#sunshine--addons--categories a { background: var(--light); text-decoration: none; border-radius: 5px; display: block; padding: 5px 15px; }
-#sunshine--addons--categories a.active { background: var(--accent); color: #FFF; }
 #sunshine--addons--categories a.sunshine--addons--plan-filter { background: #f08c24; color: #FFF; margin-left: 5px; }
 #sunshine--addons--categories a.sunshine--addons--plan-filter.active { background: #d47315; }
 
@@ -630,6 +640,12 @@ tr.sunshine-meta-field-upgrade td:before { content: "\f133"; font-family: "Sunsh
 #sunshine-order-addresses h3 { font-size: 16px; margin: 0 0 10px 0; }
 #sunshine-order-addresses > * { flex-basis: 30%; }
 #sunshine-order-addresses label { display: block; }
+#sunshine-order-tracking { margin-top: 20px; }
+.sunshine-order-tracking-package { margin-bottom: 15px; }
+.sunshine-order-tracking-package label { margin-bottom: 5px; }
+.sunshine-order-tracking-package input,
+.sunshine-order-tracking-package select { display: block; width: 100%; max-width: none; }
+#sunshine-order-tracking-view p { margin: 0 0 5px; }
 
 #sunshine-order-sidebar { background: none; border: none; }
 #sunshine-order-sidebar .postbox-header { display: none; }
@@ -1052,6 +1068,7 @@ a.sunshine-install--continue { text-decoration: none; border: 1px solid #CCC; bo
 .sunshine-settings-promo li:before { position: absolute; left: 0; top: 0; content: "\f117"; font-family: "SunshineIcons"; color: var(--accent); }
 .sunshine-settings-promo-links { margin-top: 15px !important; }
 .sunshine-settings-promo-links .button { margin-right: 10px; }
+.sunshine-settings-promo-soon { color: var(--accent); }
 
 /* Segmented control: a row of choices on a light track, the chosen one a white pill.
    Put .sunshine-segmented on the wrapper and .is-active (or aria-pressed="true") on the

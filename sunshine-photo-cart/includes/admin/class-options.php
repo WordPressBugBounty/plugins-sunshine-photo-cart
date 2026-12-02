@@ -80,8 +80,8 @@ if ( ! class_exists( 'SPC_Settings_API' ) ) {
 		public function settings_assets() {
 
 			// Select2.
-			wp_enqueue_style( 'select2' );
-			wp_enqueue_script( 'select2' );
+			wp_enqueue_style( 'sunshine-select2' );
+			wp_enqueue_script( 'sunshine-select2' );
 
 			// Color picker.
 			wp_enqueue_style( 'wp-color-picker' );
@@ -223,6 +223,10 @@ if ( ! class_exists( 'SPC_Settings_API' ) ) {
 				'required'    => false,
 			);
 			$field    = wp_parse_args( $field, $defaults );
+
+			// A hidden field (another lab's or payment method's settings) is only on the page so
+			// saving keeps its value. It doesn't call for a Save button on its own.
+			$had_submit = $this->show_submit;
 
 			switch ( $field['type'] ) {
 
@@ -556,14 +560,17 @@ if ( ! class_exists( 'SPC_Settings_API' ) ) {
 					$html .= '<div class="sunshine-settings-promo">';
 					$html .= wp_kses_post( $field['description'] );
 					$html .= '<p class="sunshine-settings-promo-links">';
-					if ( ! SPC()->has_plan() ) {
+					if ( ! empty( $field['coming_soon'] ) ) {
+						// An add-on that isn't for sale yet: no store link or activate button.
+						$html .= '<strong class="sunshine-settings-promo-soon">' . esc_html__( 'Coming soon', 'sunshine-photo-cart' ) . '</strong>';
+					} elseif ( ! SPC()->has_plan() ) {
 						if ( ! empty( $field['url'] ) ) {
 							$html .= '<a href="' . esc_url( $field['url'] ) . '?utm_source=plugin&utm_medium=link&utm_campaign=settingspromo" target="_blank" class="button-primary">' . esc_html__( 'See upgrade options', 'sunshine-photo-cart' ) . '</a>';
 						}
 					} else {
 						$html .= '<a href="' . esc_url( admin_url( 'edit.php?post_type=sunshine-gallery&page=sunshine-addons' ) ) . '" class="button-primary">' . esc_html__( 'Activate this add-on', 'sunshine-photo-cart' ) . '</a>';
 					}
-					if ( ! empty( $field['url'] ) ) {
+					if ( ! empty( $field['url'] ) && empty( $field['coming_soon'] ) ) {
 						$html .= ' <a href="' . esc_url( $field['url'] ) . '" target="_blank" class="button">' . esc_html__( 'Learn more', 'sunshine-photo-cart' ) . '</a>';
 					}
 					$html .= '</p>';
@@ -616,6 +623,10 @@ if ( ! class_exists( 'SPC_Settings_API' ) ) {
 						$html_safe .= '<div class="sunshine-settings-description">' . wp_kses_post( $field['description'] ) . '</div>';
 					}
 					break;
+			}
+
+			if ( ! empty( $field['class'] ) && in_array( 'hidden', explode( ' ', $field['class'] ), true ) ) {
+				$this->show_submit = $had_submit;
 			}
 
 			// Everything in the html_safe variable is escaped, so we can safely ignore the output not escaped warning.
@@ -835,6 +846,7 @@ if ( ! class_exists( 'SPC_Settings_API' ) ) {
 			if ( ! isset( $_GET['page'] ) || $_GET['page'] != $this->key ) {
 				return;
 			}
+			wp_enqueue_script( 'sunshine-admin-image-field' );
 			?>
 		<script>
 		jQuery(document).ready(function($) {
@@ -849,11 +861,11 @@ if ( ! class_exists( 'SPC_Settings_API' ) ) {
 				$(this).farbtastic( $(this).closest('.color-picker').find('.color') );
 			});
 
-			$('.color').click(function() {
+			$('.color').on( 'click', function() {
 				$(this).closest('.color-picker').find('.colorpicker').fadeIn();
 			});
 
-			$(document).mousedown(function() {
+			$(document).on( 'mousedown', function() {
 				$('.colorpicker').each(function() {
 					var display = $(this).css('display');
 					if ( display == 'block' )
@@ -861,77 +873,6 @@ if ( ! class_exists( 'SPC_Settings_API' ) ) {
 				});
 			});
 			*/
-
-
-			/***** Uploading images *****/
-
-			var file_frame;
-
-			jQuery.fn.uploadMediaFile = function( button, preview_media ) {
-				var button_id = button.attr('id');
-				var field_id = button_id.replace( '_button', '' );
-				var preview_id = button_id.replace( '_button', '_preview' );
-				var media_type = button.data( 'media_type' );
-
-				// If the media frame already exists, reopen it.
-				if ( file_frame ) {
-				  file_frame.open();
-				  return;
-				}
-
-				// Create the media frame.
-				file_frame = wp.media.frames.file_frame = wp.media({
-				  title: jQuery( this ).data( 'uploader_title' ),
-				  button: {
-					text: jQuery( this ).data( 'uploader_button_text' ),
-				  },
-					library: {
-						type: media_type
-					},
-				  multiple: false
-				});
-
-				// When an image is selected, run a callback.
-				file_frame.on( 'select', function() {
-				  attachment = file_frame.state().get( 'selection' ).first().toJSON();
-				  jQuery( "#" + field_id ).val( attachment.id );
-				  if ( preview_media ) {
-					  if ( !jQuery( '#' + preview_id + ' img' ).length ) {
-						  var img = jQuery( '<img />' ).appendTo( '#' + preview_id );
-					  }
-					  jQuery( '#' + preview_id + ' img' ).attr( 'src', attachment.sizes.full.url );
-				  } else {
-					jQuery( "#" + field_id + "_file" ).html( '<a href="' + attachment.url + '" target="_blank">' + attachment.filename + '</a>' );
-				  }
-				  jQuery( '#' + field_id + '_delete' ).show();
-				});
-
-				// Finally, open the modal
-				file_frame.open();
-			}
-
-			jQuery('.image_upload_button').click(function() {
-				jQuery.fn.uploadMediaFile( jQuery(this), true );
-			});
-			jQuery('.file_upload_button').click(function() {
-				jQuery.fn.uploadMediaFile( jQuery(this), false );
-			});
-
-			jQuery('.image_delete_button').click(function() {
-				var field_id = $( this ).data( 'field' );
-				jQuery(this).closest('td').find( '.image_data_field' ).val( '' );
-				jQuery( '#' + field_id + '_preview img' ).remove();
-				jQuery( '#' + field_id + '_delete' ).hide();
-				return false;
-			});
-
-			jQuery('.file_delete_button').click(function() {
-				var field_id = $( this ).data( 'field' );
-				jQuery(this).closest('td').find( '.file_data_field' ).val( '' );
-				jQuery( '#' + field_id + '_file' ).html( '' );
-				jQuery( '#' + field_id + '_delete' ).hide();
-				return false;
-			});
 
 
 		});

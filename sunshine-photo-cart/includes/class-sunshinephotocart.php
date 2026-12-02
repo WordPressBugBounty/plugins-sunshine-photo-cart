@@ -47,6 +47,7 @@ final class Sunshine_Photo_Cart {
 		if ( is_array( $message ) || is_object( $message ) ) {
 			$message = print_r( $message, true );
 		}
+		$message = sunshine_mask_emails( $message );
 
 		$log_message = current_time( 'y-m-d H:i:s' ) . ': ' . $message;
 		if ( is_user_logged_in() ) {
@@ -75,6 +76,7 @@ final class Sunshine_Photo_Cart {
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/functions/delivery-methods.php';
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/functions/shipping-methods.php';
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/functions/payment-methods.php';
+		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/functions/print-labs.php';
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/functions/template.php';
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/functions/store.php';
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/functions/account.php';
@@ -93,7 +95,9 @@ final class Sunshine_Photo_Cart {
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/functions/favorites.php';
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/functions/comments.php';
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/functions/share.php';
+		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/functions/gallery-app.php';
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/functions/watermark.php';
+		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/functions/protection.php';
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/functions/seo.php';
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/functions/rest.php';
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/functions/plugin-compat.php';
@@ -191,6 +195,7 @@ final class Sunshine_Photo_Cart {
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/admin/tools/unused-image-sizes.php';
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/admin/tools/reinstall.php';
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/admin/tools/square-reconcile.php';
+		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/admin/tools/import-tracking.php';
 
 		// Various admin functions
 		if ( is_admin() ) {
@@ -216,6 +221,8 @@ final class Sunshine_Photo_Cart {
 			include_once SUNSHINE_PHOTO_CART_PATH . 'includes/admin/class-options.php';
 			include_once SUNSHINE_PHOTO_CART_PATH . 'includes/admin/options/shipping-methods.php';
 			include_once SUNSHINE_PHOTO_CART_PATH . 'includes/admin/options/payment-methods.php';
+			include_once SUNSHINE_PHOTO_CART_PATH . 'includes/admin/options/print-labs.php';
+			include_once SUNSHINE_PHOTO_CART_PATH . 'includes/admin/print-lab-products.php';
 			include_once SUNSHINE_PHOTO_CART_PATH . 'includes/admin/options/taxes.php';
 			include_once SUNSHINE_PHOTO_CART_PATH . 'includes/admin/options/emails.php';
 
@@ -277,8 +284,6 @@ final class Sunshine_Photo_Cart {
 		$this->emails          = new SPC_Emails();
 		$this->payment_methods = new SPC_Payment_Methods();
 
-		load_plugin_textdomain( 'sunshine-photo-cart', false, plugin_basename( dirname( __FILE__ ) ) . '/languages' );
-
 		$this->set_pages();
 		$this->post_types();
 		$this->image_sizes();
@@ -297,6 +302,7 @@ final class Sunshine_Photo_Cart {
 					break;
 				}
 			}
+			SPC_License::init_stops();
 		}
 
 		// TODO: move to function
@@ -309,7 +315,7 @@ final class Sunshine_Photo_Cart {
 		add_rewrite_endpoint( $this->get_option( 'account_login_endpoint', 'login' ), EP_PERMALINK | EP_PAGES );
 		add_rewrite_endpoint( $this->get_option( 'account_logout_endpoint', 'logout' ), EP_PERMALINK | EP_PAGES );
 		add_rewrite_endpoint( $this->get_option( 'endpoint_store', 'store' ), EP_PERMALINK | EP_PAGES );
-		add_rewrite_endpoint( $this->get_option( 'endpoint_order_received', 'order-received' ), EP_PERMALINK | EP_PAGES );
+		add_rewrite_endpoint( sunshine_get_order_received_endpoint(), EP_PERMALINK | EP_PAGES );
 
 		/*
 		add_rewrite_endpoint( $this->get_option( 'endpoint_gallery' ), EP_PERMALINK | EP_PAGES );
@@ -742,7 +748,7 @@ final class Sunshine_Photo_Cart {
 
 		$type = isset( $error_types[ $errno ] ) ? $error_types[ $errno ] : 'PHP Error ' . $errno;
 
-		$message = sprintf( '[%s] %s in %s on line %d', $type, $errstr, $errfile, $errline );
+		$message = sunshine_mask_emails( sprintf( '[%s] %s in %s on line %d', $type, $errstr, $errfile, $errline ) );
 
 		$log_message = current_time( 'y-m-d H:i:s' ) . ': ' . $message . "\n";
 		$fp          = fopen( $this->error_log_file, 'a' );
@@ -770,6 +776,10 @@ final class Sunshine_Photo_Cart {
 		}
 
 		$message = sprintf( '[PHP Fatal Error] %s in %s on line %d', $error['message'], $error['file'], $error['line'] );
+		// A parse error can stop misc.php from loading, so check the helper is there.
+		if ( function_exists( 'sunshine_mask_emails' ) ) {
+			$message = sunshine_mask_emails( $message );
+		}
 
 		$log_message = current_time( 'y-m-d H:i:s' ) . ': ' . $message . "\n";
 		$fp          = @fopen( $this->error_log_file, 'a' );

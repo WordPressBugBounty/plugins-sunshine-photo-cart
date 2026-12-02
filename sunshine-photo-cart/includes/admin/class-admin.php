@@ -19,8 +19,6 @@ class Sunshine_Admin {
 		add_filter( 'display_post_states', array( $this, 'post_states' ), 10, 2 );
 
 		add_action( 'admin_init', array( $this, 'update_check' ) );
-		add_action( 'admin_init', array( $this, 'warnings' ) );
-		add_action( 'admin_init', array( $this, 'repair_term_order_meta' ) );
 
 		add_filter( 'jpeg_quality', array( $this, 'image_quality' ) );
 		// add_filter( 'wp_image_editors', array( $this, 'force_imagick' ) );
@@ -120,37 +118,21 @@ class Sunshine_Admin {
 	}
 
 	public function deactivate_old_addons() {
+		// Background admin requests (like the heartbeat) don't need to check this too.
+		if ( wp_doing_ajax() ) {
+			return;
+		}
+
 		// Get the list of all active plugins
 		$active_plugins = get_option( 'active_plugins' );
 
 		$addons = array();
 
-		// Loop through each active plugin
 		foreach ( $active_plugins as $plugin_path ) {
-			// Get plugin data using WordPress function
-			$plugin_data = get_plugin_data( WP_PLUGIN_DIR . '/' . $plugin_path );
-
-			// Check if the plugin folder name starts with 'sunshine-'
-			if ( strpos( $plugin_path, 'sunshine-' ) === 0 && $plugin_path != 'sunshine-photo-cart' ) {
-				// Get the version of the plugin
-				$version = $plugin_data['Version'];
-
-				// The original intent of this check was to catch Sunshine 2
-				// add-ons (which were versioned 2.x.x) running alongside
-				// Sunshine 3 core. A bare `< 2.99` would also flag any *new*
-				// add-on starting fresh at 1.x.x as if it were Sunshine 2 era.
-				// Narrow to 2.x.x explicitly so new add-ons can pick their
-				// own version line without being mistaken for legacy.
-				if (
-					! empty( $version )
-					&& version_compare( $version, '2.0', '>=' )
-					&& version_compare( $version, '2.99', '<' )
-				) {
-					// Add plugin name to error list
-					$addons[] = $plugin_data['Name'];
-					// Deactivate the plugin
-					deactivate_plugins( $plugin_path );
-				}
+			$plugin_data = sunshine_get_sunshine_2_addon_data( $plugin_path );
+			if ( $plugin_data ) {
+				$addons[] = $plugin_data['Name'];
+				deactivate_plugins( $plugin_path );
 			}
 		}
 
@@ -296,9 +278,10 @@ class Sunshine_Admin {
 
 		wp_register_script( 'ajaxq', SUNSHINE_PHOTO_CART_URL . 'assets/js/ajaxq.js', array( 'jquery' ), SUNSHINE_PHOTO_CART_VERSION );
 		wp_register_script( 'chartjs', SUNSHINE_PHOTO_CART_URL . 'assets/js/chart.min.js', '', '3.8' );
+		wp_register_script( 'sunshine-admin-image-field', SUNSHINE_PHOTO_CART_URL . 'assets/js/admin-image-field.js', array( 'jquery' ), SUNSHINE_PHOTO_CART_VERSION, true );
 
-		wp_register_script( 'select2', SUNSHINE_PHOTO_CART_URL . 'assets/js/select2/select2.min.js', array( 'jquery' ), '4.0.13' );
-		wp_register_style( 'select2', SUNSHINE_PHOTO_CART_URL . 'assets/js/select2/select2.min.css', '4.0.13' );
+		wp_register_script( 'sunshine-select2', SUNSHINE_PHOTO_CART_URL . 'assets/js/select2/select2.min.js', array( 'jquery' ), '4.1.0' );
+		wp_register_style( 'sunshine-select2', SUNSHINE_PHOTO_CART_URL . 'assets/js/select2/select2.min.css', array(), '4.1.0' );
 
 		// Need this on all pages as we might need it for global actions like notices.
 		wp_enqueue_script( 'sunshine-admin', SUNSHINE_PHOTO_CART_URL . 'assets/js/admin.js', array( 'jquery' ), SUNSHINE_PHOTO_CART_VERSION, true );
@@ -318,8 +301,8 @@ class Sunshine_Admin {
 			wp_enqueue_script( 'jquery-ui-sortable' );
 			wp_enqueue_style( 'wp-color-picker' );
 			wp_enqueue_script( 'wp-color-picker' );
-			wp_enqueue_style( 'select2' );
-			wp_enqueue_script( 'select2' );
+			wp_enqueue_style( 'sunshine-select2' );
+			wp_enqueue_script( 'sunshine-select2' );
 			wp_enqueue_style( 'farbtastic' );
 			wp_enqueue_script( 'farbtastic' );
 			wp_enqueue_script( 'ajaxq' );
@@ -374,14 +357,6 @@ class Sunshine_Admin {
 			// sunshine_update();
 		}
 
-	}
-
-	/* TODO: Check for various setting warnings and what not to notify the user of */
-	public function warnings() {
-
-		// When checking, might need to do transients so it is not getting checked on every admin page load
-
-		// If shortcode option enabled but any of the existing pages do not have the shortcode
 	}
 
 	public function image_quality( $quality ) {
@@ -932,33 +907,6 @@ class Sunshine_Admin {
 		return $pieces;
 	}
 
-	public function repair_term_order_meta() {
-		if ( get_option( 'sunshine_repaired_term_order_meta' ) ) {
-			return;
-		}
-		$taxonomies = array( 'sunshine-product-category', 'sunshine-product-option' );
-		foreach ( $taxonomies as $taxonomy ) {
-			$terms = get_terms(
-				array(
-					'taxonomy'   => $taxonomy,
-					'hide_empty' => false,
-					'meta_query' => array(
-						array(
-							'key'     => 'order',
-							'compare' => 'NOT EXISTS',
-						),
-					),
-				)
-			);
-			if ( ! empty( $terms ) && ! is_wp_error( $terms ) ) {
-				foreach ( $terms as $term ) {
-					add_term_meta( $term->term_id, 'order', 1 );
-				}
-			}
-		}
-		update_option( 'sunshine_repaired_term_order_meta', true, false );
-	}
-
 	public function delete_post( $post_id, $post ) {
 
 		if ( ! in_array( $post->post_type, SPC()->get_post_types() ) ) {
@@ -1006,6 +954,9 @@ class Sunshine_Admin {
 
 		// $sunshine_admin_submenu[110] = array( __( 'Add-Ons','sunshine-photo-cart' ), __( 'Add-Ons','sunshine-photo-cart' ), 'sunshine_manage_options', 'sunshine_addons', 'sunshine_addons' );
 		$sunshine_admin_submenu[110] = array( __( 'Customers', 'sunshine-photo-cart' ), __( 'Customers', 'sunshine-photo-cart' ), 'sunshine_customers', 'sunshine-customers', 'sunshine_customers_page' );
+		if ( SPC()->get_option( 'protection_log' ) ) {
+			$sunshine_admin_submenu[115] = array( __( 'Protection Log', 'sunshine-photo-cart' ), __( 'Protection Log', 'sunshine-photo-cart' ), 'sunshine_manage_options', 'sunshine-protection-log', 'sunshine_protection_log_page' );
+		}
 		$sunshine_admin_submenu[120] = array( __( 'Reports', 'sunshine-photo-cart' ), __( 'Reports', 'sunshine-photo-cart' ), 'sunshine_reports', 'sunshine-reports', 'sunshine_reports_page' );
 		$sunshine_admin_submenu[130] = array( __( 'Tools', 'sunshine-photo-cart' ), __( 'Tools', 'sunshine-photo-cart' ), 'sunshine_tools', 'sunshine-tools', 'sunshine_tools_page' );
 		$sunshine_admin_submenu[996] = array( __( 'Add-ons', 'sunshine-photo-cart' ), __( 'Add-ons', 'sunshine-photo-cart' ), 'sunshine_addons', 'sunshine-addons', 'sunshine_addons_page' );

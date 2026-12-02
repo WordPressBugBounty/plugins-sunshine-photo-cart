@@ -28,7 +28,6 @@ class SPC_Frontend {
 		add_action( 'wp_head', array( $this, 'meta' ), 1 );
 		add_action( 'wp_head', array( $this, 'head' ), 2 );
 		add_action( 'wp_head', array( $this, 'custom_css' ), 999 );
-		add_action( 'wp_footer', array( $this, 'protection' ) );
 		add_action( 'wp_footer', array( $this, 'selection_tray_widget' ), 10 );
 		add_action( 'wp_footer', array( $this, 'version_output' ), 9999 );
 		// add_action( 'template_redirect', array( $this, 'can_view_gallery' ) );
@@ -50,6 +49,7 @@ class SPC_Frontend {
 		// TODO: Somehow create a single-gallery.html FSE template like WooCommerce does
 		if ( ( function_exists( 'wp_is_block_theme' ) && wp_is_block_theme() && 'theme' == SPC()->get_option( 'theme' ) ) || SPC()->get_option( 'page_builder' ) ) {
 			add_filter( 'the_content', array( $this, 'the_content' ) );
+			add_filter( 'attachment_template_hierarchy', array( $this, 'skip_theme_photo_templates' ) );
 		} else {
 			add_filter( 'template_include', array( $this, 'template_include' ), 999 );
 		}
@@ -108,6 +108,23 @@ class SPC_Frontend {
 
 	}
 
+	/**
+	 * Gallery photos skip the theme's own photo templates (image.php, attachment.php, or a block
+	 * theme's Attachment template). Those can print the photo themselves, before the page content
+	 * where Sunshine shows the photo page and its password, email and login screens. The theme's
+	 * single post template is used instead.
+	 *
+	 * @param array $templates Template file names, most specific first.
+	 * @return array
+	 */
+	public function skip_theme_photo_templates( $templates ) {
+		if ( $this->is_image() ) {
+			// Not an empty list: block themes would then look for an "attachment" template.
+			return array( 'single.php', 'singular.php' );
+		}
+		return $templates;
+	}
+
 	public function the_content( $content ) {
 
 		if ( $this->is_search() ) {
@@ -118,9 +135,39 @@ class SPC_Frontend {
 			$content = sunshine_get_template_html( 'gallery/single' );
 		} elseif ( $this->is_order() ) {
 			$content = sunshine_get_template_html( 'order/single' );
+		} else {
+			return $content;
 		}
 
-		return $content;
+		return $this->hide_brackets_from_shortcodes( $content );
+	}
+
+	/**
+	 * A swapped-in Sunshine page prints text visitors typed (search words, order notes,
+	 * addresses), and the_content runs shortcodes after this filter. So every [ and ] is turned
+	 * into &#91; and &#93;, which browsers show as the same brackets but shortcodes can't see.
+	 * The gallery description's own shortcodes have already run by now. Script and style
+	 * blocks are left as they are, since the codes would break them, so visitor text must never
+	 * be printed inside an inline script on these pages.
+	 *
+	 * @param string $html The rendered Sunshine page.
+	 * @return string
+	 */
+	private function hide_brackets_from_shortcodes( $html ) {
+		$brackets = array( '[', ']' );
+		$codes    = array( '&#91;', '&#93;' );
+		$parts    = preg_split( '#(<script\b.*?</script>|<style\b.*?</style>)#is', $html, -1, PREG_SPLIT_DELIM_CAPTURE );
+		if ( false === $parts ) {
+			// Too big to split: hiding every bracket may break a script, but never runs one.
+			return str_replace( $brackets, $codes, $html );
+		}
+		// The split puts the script and style blocks at the odd positions.
+		foreach ( $parts as $i => $part ) {
+			if ( 0 === $i % 2 ) {
+				$parts[ $i ] = str_replace( $brackets, $codes, $part );
+			}
+		}
+		return implode( '', $parts );
 	}
 
 	function get_page_title() {
@@ -143,6 +190,10 @@ class SPC_Frontend {
 
 		// Check by post type
 		if ( is_attachment() ) {
+			// Add-on files like download zips and paid videos have no page of their own.
+			if ( sunshine_is_private_attachment( $post->ID ) && ! current_user_can( 'edit_post', $post->ID ) ) {
+				$this->die();
+			}
 			if ( $post->post_parent ) {
 				$parent = get_post( $post->post_parent );
 				if ( get_post_type( $parent ) == 'sunshine-gallery' ) {
@@ -155,11 +206,18 @@ class SPC_Frontend {
 					if ( 'publish' !== $parent->post_status && ! current_user_can( 'edit_post', $parent->ID ) ) {
 						$this->die();
 					}
+					// The embed view can't show the password, email or login screens that the photo page does.
+					if ( is_embed() && ! sunshine_can_show_outside_sunshine( $post ) ) {
+						$this->die();
+					}
 					do_action( 'sunshine_view_image', $this->current_image );
 				}
 			}
 		} elseif ( is_singular( 'sunshine-gallery' ) ) {
 			$this->current_gallery = sunshine_get_gallery( $post->ID );
+			if ( is_embed() && ! sunshine_can_show_outside_sunshine( $post ) ) {
+				$this->die();
+			}
 			/*
 			if ( ! $this->current_gallery->can_view() ) {
 				$this->die();
@@ -185,8 +243,8 @@ class SPC_Frontend {
 				exit;
 				// $this->die();
 			}
-		} elseif ( get_query_var( SPC()->get_option( 'endpoint_order_received', 'receipt' ) ) ) {
-			$order_id = get_query_var( SPC()->get_option( 'endpoint_order_received', 'receipt' ) );
+		} elseif ( get_query_var( sunshine_get_order_received_endpoint() ) ) {
+			$order_id = get_query_var( sunshine_get_order_received_endpoint() );
 			$order    = new SPC_Order( $order_id );
 			if ( $order->can_access() ) { // Permission check to make sure access to this sensitive data is allowed
 				$this->current_order = $order;
@@ -211,13 +269,13 @@ class SPC_Frontend {
 			}
 		}
 
-		// Favorite keys come from wp_generate_password( 20, false ), so letters and numbers only
-		if ( is_sunshine_page( 'favorites' ) && isset( $_GET['key'] ) && is_string( $_GET['key'] ) && preg_match( '/^[A-Za-z0-9]+$/', $_GET['key'] ) ) {
-			SPC()->session->set( 'favorite_key', sanitize_text_field( $_GET['key'] ) );
+		// A shared favorites link lets this visitor open those photos until the link expires.
+		if ( is_sunshine_page( 'favorites' ) && isset( $_GET['favorites_key'] ) && sunshine_is_favorites_key( $_GET['favorites_key'] ) ) {
+			SPC()->session->set( 'favorite_key', sanitize_text_field( $_GET['favorites_key'] ) );
 		}
 
 		if ( isset( $_GET['sunshine_search'] ) ) {
-			$this->search_term = sanitize_text_field( $_GET['sunshine_search'] );
+			$this->search_term = sanitize_text_field( wp_unslash( $_GET['sunshine_search'] ) );
 			$args              = array(
 				's' => $this->search_term,
 			);
@@ -925,22 +983,6 @@ class SPC_Frontend {
 			echo esc_attr( $css );
 			echo '</style>';
 		}
-	}
-
-	function protection() {
-
-		if ( is_sunshine() && SPC()->get_option( 'disable_right_click' ) && ! current_user_can( 'manage_options' ) ) {
-			?>
-			<script type="text/javascript">
-			jQuery(document).ready(function() {
-				jQuery(document).bind("contextmenu",function(e){ return false; });
-				jQuery("img").mousedown(function(){ return false; });
-				document.body.style.webkitTouchCallout='none';
-			});
-			</script>
-			<?php
-		}
-
 	}
 
 	public function selection_tray_widget() {

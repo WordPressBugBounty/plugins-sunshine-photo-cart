@@ -149,11 +149,7 @@ class SPC_Order extends Sunshine_Data {
 	}
 
 	public function has_status( $status ) {
-		$current_status = $this->get_status();
-		if ( $current_status && $current_status->slug == $status ) {
-			return true;
-		}
-		return false;
+		return $this->get_status() === $status;
 	}
 
 	public function is_paid() {
@@ -161,7 +157,6 @@ class SPC_Order extends Sunshine_Data {
 	}
 
 	public function get_order_key() {
-		// TODO: Do we use this? I think original idea was for guest orders to view receipt page
 		return $this->get_meta_value( 'order_key' );
 	}
 
@@ -318,7 +313,7 @@ class SPC_Order extends Sunshine_Data {
 
 	public function get_received_permalink() {
 		$url  = trailingslashit( sunshine_get_page_permalink( 'checkout' ) );
-		$url .= trailingslashit( SPC()->get_option( 'endpoint_order_received', 'order-received' ) );
+		$url .= trailingslashit( sunshine_get_order_received_endpoint() );
 		$url .= $this->get_id();
 		$url  = add_query_arg( 'order_key', $this->get_meta_value( 'order_key' ), $url );
 		return $url;
@@ -705,6 +700,59 @@ class SPC_Order extends Sunshine_Data {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Tracking for the packages the order went out in. A print lab add-on saves it when the lab
+	 * ships, and the photographer can add or change it on the order screen. Each package has a
+	 * carrier, tracking_number and tracking_url. A lab can save more, like ship_date.
+	 *
+	 * @return array
+	 */
+	public function get_tracking() {
+		$tracking = $this->get_meta_value( 'shipment_tracking' );
+		return is_array( $tracking ) ? array_values( $tracking ) : array();
+	}
+
+	/**
+	 * Replace the order's tracking.
+	 *
+	 * @param array $packages Packages, as get_tracking() returns them.
+	 */
+	public function set_tracking( $packages ) {
+		$this->update_meta_value( 'shipment_tracking', array_values( $packages ) );
+	}
+
+	/**
+	 * Whether a tracking number is already on this order, ignoring case and spaces.
+	 *
+	 * @param string $number Tracking number.
+	 * @return bool
+	 */
+	public function has_tracking_number( $number ) {
+		$number = strtoupper( preg_replace( '/\s+/', '', (string) $number ) );
+		foreach ( $this->get_tracking() as $package ) {
+			if ( ! empty( $package['tracking_number'] ) && strtoupper( preg_replace( '/\s+/', '', $package['tracking_number'] ) ) === $number ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Add one package to the order's tracking, unless its number is already there.
+	 *
+	 * @param array $package carrier, tracking_number and tracking_url.
+	 * @return bool False when the number was already on the order.
+	 */
+	public function add_tracking( $package ) {
+		if ( empty( $package['tracking_number'] ) || $this->has_tracking_number( $package['tracking_number'] ) ) {
+			return false;
+		}
+		$tracking   = $this->get_tracking();
+		$tracking[] = $package;
+		$this->set_tracking( $tracking );
+		return true;
 	}
 
 	public function get_payment_method() {

@@ -146,6 +146,20 @@ class Sunshine_Admin_Meta_Boxes_Gallery extends Sunshine_Admin_Meta_Boxes {
 						'bulk_edit'   => true,
 					),
 					array(
+						'id'          => 'protection',
+						'name'        => __( 'Image Protection', 'sunshine-photo-cart' ),
+						'type'        => 'radio',
+						'options'     => array(
+							/* translators: %s is the site-wide setting for image protection, "On" or "Off" */
+							''    => sprintf( __( 'Default (%s)', 'sunshine-photo-cart' ), SPC()->get_option( 'disable_right_click' ) ? __( 'On', 'sunshine-photo-cart' ) : __( 'Off', 'sunshine-photo-cart' ) ),
+							'on'  => __( 'On', 'sunshine-photo-cart' ),
+							'off' => __( 'Off', 'sunshine-photo-cart' ),
+						),
+						'description' => __( 'Show your notice when someone tries to take a screenshot, save or print, and use the other Image Protection settings.', 'sunshine-photo-cart' ),
+						'quick_edit'  => true,
+						'bulk_edit'   => true,
+					),
+					array(
 						'id'            => 'end_date',
 						'name'          => __( 'Expiration', 'sunshine-photo-cart' ),
 						'type'          => 'date_time',
@@ -266,6 +280,18 @@ class Sunshine_Admin_Meta_Boxes_Gallery extends Sunshine_Admin_Meta_Boxes {
 						'id'   => 'terms_agreements',
 						'name' => __( 'Terms Agreements', 'sunshine-photo-cart' ),
 						'type' => 'gallery_terms_agreements',
+					),
+				),
+			),
+			'9200' => array(
+				'id'     => 'protection',
+				'name'   => __( 'Protection Log', 'sunshine-photo-cart' ),
+				'icon'   => SUNSHINE_PHOTO_CART_PATH . 'assets/images/icons/settings.svg',
+				'fields' => array(
+					array(
+						'id'   => 'protection_log',
+						'name' => __( 'Protection Log', 'sunshine-photo-cart' ),
+						'type' => 'gallery_protection_log',
 					),
 				),
 			),
@@ -665,6 +691,17 @@ function sunshine_meta_gallery_images_display() {
 				'watermark'  => ( SPC()->get_option( 'watermark_image' ) ) ? 1 : 0,
 			),
 		);
+
+		/**
+		 * How many photos the gallery uploader sends to the server at once.
+		 *
+		 * If the server answers that it is busy, the uploader drops to one at a
+		 * time for the rest of that upload.
+		 *
+		 * @param int $concurrency Photos sent at once. Default 3.
+		 * @param int $gallery_id  Gallery being uploaded to.
+		 */
+		$upload_concurrency = max( 1, (int) apply_filters( 'sunshine_upload_concurrency', 3, $post->ID ) );
 		?>
 
 		// create the uploader and pass the config from above
@@ -674,12 +711,9 @@ function sunshine_meta_gallery_images_display() {
 		// Make uploader globally accessible for addon plugins
 		window.sunshineGalleryUploader = uploader;
 
-		// Track active uploads for debug logging
-		var activeUploads = 0;
-
 		// ON watermark setting change.
 		//uploader.settings.multipart_params.watermark = false;
-		$( 'input[name="watermark"]' ).change(function () {
+		$( 'input[name="watermark"]' ).on( 'change', function () {
 			if (!$(this).prop('checked')) {
 				uploader.settings.multipart_params.watermark = 0;
 			} else {
@@ -692,183 +726,315 @@ function sunshine_meta_gallery_images_display() {
 			var uploaddiv = $('#plupload-upload-ui');
 			if( $(document.body).hasClass("mobile") ){
 				uploaddiv.removeClass('drag-drop');
-				$('#drag-drop-area').unbind('.wp-uploader');
+				$('#drag-drop-area').off('.wp-uploader');
 			} else{
 				uploaddiv.addClass('drag-drop');
 					$('#drag-drop-area')
-						.bind('dragover.wp-uploader', function(){ uploaddiv.addClass('drag-over'); })
-						.bind('dragleave.wp-uploader, drop.wp-uploader', function(){ uploaddiv.removeClass('drag-over'); });
+						.on('dragover.wp-uploader', function(){ uploaddiv.addClass('drag-over'); })
+						.on('dragleave.wp-uploader drop.wp-uploader', function(){ uploaddiv.removeClass('drag-over'); });
 			}
 
 		});
 
-		uploader.bind( 'UploadComplete', function(){
-			$( '#sunshine-gallery-images-processing div.status' ).html( 'Upload complete!' );
-			$( '#sunshine-gallery-images-processing' ).addClass( 'success' ).delay( 1000 ).fadeOut( 400 );
-			var elem = document.getElementById( 'sunshine-gallery-images' );
-			elem.scrollTop = elem.scrollHeight;
-		});
-
-		// a file was added in the queue
+		/*
+		 * Plupload still picks the files: the browse button, drag and drop, the file
+		 * type filter, and the FilesAdded event Video Sales uses to take videos out.
+		 * Sending happens here instead, because Plupload only ever sends one file at
+		 * a time and the server sits mostly idle while it waits.
+		 */
+		var upload_limit_default = <?php echo (int) $upload_concurrency; ?>;
+		var upload_limit = upload_limit_default; // how many files are sent at once
+		var upload_waiting = [];  // files not sent yet, in the order they were added
+		var upload_sending = {};  // file id => file name, for the status line
+		var upload_active = 0;    // files sent and not finished, retries included
+		var upload_position = 0;  // each file's place in this upload, across every batch added while it runs
+		var upload_done = [];     // { position, image_id } for each photo that made it in
 		var current_image_count = 0;
-		uploader.bind( 'FilesAdded', function(up, files){
-			$( '#sunshine-gallery-image-errors' ).html( '' );
-			var hundredmb = 100 * 1024 * 1024, max = parseInt(up.settings.max_file_size, 10);
-			var images_to_upload = files.length;
-			var has_video = false;
-			plupload.each(files, function(file){
-				console.log( 'SUNSHINE: Processing file:', file.name, 'Type:', file.type );
-				var ext = file.name.split('.').pop().toLowerCase();
-				var videoExts = ['mp4', 'mov', 'avi', 'wmv', 'flv', 'webm', 'mkv'];
-				if ( videoExts.indexOf( ext ) !== -1 ) {
-					console.log( 'SUNSHINE: Video file detected:', file.name );
-					has_video = true;
+		var upload_video_exts = ['mp4', 'mov', 'avi', 'wmv', 'flv', 'webm', 'mkv'];
+		var upload_busy_statuses = [429, 502, 503, 504];
+		var upload_max_retries = 3;
+		var upload_max_waits = 70; // checks 10 seconds apart, a little longer than a request may run
+
+		var upload_still_working = function( body ) {
+			try {
+				var result = JSON.parse( body );
+				return !! ( result && false === result.success && result.data && result.data.still_working );
+			} catch ( e ) {
+				return false;
+			}
+		};
+
+		var upload_pending = 0;   // files added but not yet in upload_waiting (see FilesAdded)
+		var upload_retrying = 0;  // files waiting out a pause before they are sent again
+		var upload_running = function() {
+			return upload_active > 0 || upload_waiting.length > 0 || upload_pending > 0 || upload_retrying > 0;
+		};
+
+		var upload_status_line = function() {
+			var names = $.map( upload_sending, function( name ) { return name; } );
+			<?php /* translators: %s: names of the files being sent right now */ ?>
+			var line = names.length ? ' ' + '<?php echo esc_js( __( 'Sending %s', 'sunshine-photo-cart' ) ); ?>'.replace( '%s', names.join( ', ' ) ) : '';
+			$( '#sunshine-gallery-images-processing div.status span.current-file' ).text( line );
+		};
+
+		var upload_refused = [];  // messages for files Plupload turned away in this pick
+		var upload_error = function( text ) {
+			return $( '<li/>' ).text( text ).appendTo( '#sunshine-gallery-image-errors' );
+		};
+
+		// Photos finish out of order when several are sent at once. Put them back in
+		// the order they were added: in the list on this screen, and on the server,
+		// which keeps both the custom order and the upload dates in line with it.
+		var upload_finish = function() {
+			var finished = upload_done;
+			upload_done = [];
+			upload_position = 0;
+			upload_limit = upload_limit_default;
+
+			var complete = function() {
+				// More files were added while the order was saving: that upload
+				// owns the status box now.
+				if ( upload_running() ) {
+					return;
 				}
-				if ( max > hundredmb && file.size > hundredmb && up.runtime != 'html5' ){
-					alert( 'Your file was too large' );
-				} else {
-					current_image_count = 0;
-					$( '#sunshine-gallery-images-processing').removeClass( 'success' );
-					$( '#sunshine-gallery-images-processing div.status' ).html( 'Uploading <span class="processed">0</span> of <span class="total-files">' + images_to_upload + '</span> files...<span class="current-file"></span>' );
-					$( '#sunshine-gallery-images-processing' ).show();
-				}
+				$( '#sunshine-gallery-images-processing div.status' ).html( 'Upload complete!' );
+				$( '#sunshine-gallery-images-processing' ).addClass( 'success' ).delay( 1000 ).fadeOut( 400 );
+				var elem = document.getElementById( 'sunshine-gallery-images' );
+				elem.scrollTop = elem.scrollHeight;
+			};
+
+			if ( finished.length < 2 ) {
+				complete();
+				return;
+			}
+
+			finished.sort( function( a, b ) { return a.position - b.position; } );
+			var image_ids = $.map( finished, function( item ) { return item.image_id; } );
+
+			// Each new photo takes the spot of the one that finished in that place.
+			var $slots = $( '#sunshine-gallery-image-list li' ).filter( function() {
+				return image_ids.indexOf( parseInt( $( this ).data( 'image-id' ), 10 ) ) !== -1;
 			});
-
-			// Set video flag if any video files are in the queue
-			if ( has_video ) {
-				up.settings.multipart_params.sunshine_is_video = true;
-				console.log( 'SUNSHINE: Video files detected, set sunshine_is_video flag' );
-			} else {
-				if ( up.settings.multipart_params.sunshine_is_video ) {
-					delete up.settings.multipart_params.sunshine_is_video;
-				}
+			if ( $slots.length === image_ids.length ) {
+				var markers = $slots.map( function() {
+					return $( '<li style="display:none"></li>' ).insertBefore( this ).get( 0 );
+				});
+				$.each( image_ids, function( i, image_id ) {
+					$( markers[ i ] ).replaceWith( $( '#image-' + image_id ) );
+				});
 			}
-			console.log( 'SUNSHINE: Upload params before start:', up.settings.multipart_params );
 
-			up.refresh();
-			// Delay start() to allow video handler to process videos first
-			// Video handler will remove videos from queue, then we can start uploading remaining files
-			setTimeout(function() {
-				up.start();
-			}, 50);
-		});
-
-		// a file was uploaded
-		uploader.bind( 'FilesAdded', function(up, files) {
-			console.log( 'SUNSHINE: Files added to queue:', files.length );
-			files.forEach( function( file ) {
-				console.log( 'SUNSHINE: File added:', file.name, 'Type:', file.type );
-				var ext = file.name.split('.').pop().toLowerCase();
-				var videoExts = ['mp4', 'mov', 'avi', 'wmv', 'flv', 'webm', 'mkv'];
-				if ( videoExts.indexOf( ext ) !== -1 ) {
-					console.log( 'SUNSHINE: Video file detected:', file.name );
-					// Add video flag to multipart params for this file
-					uploader.settings.multipart_params.sunshine_is_video = true;
-					console.log( 'SUNSHINE: Set sunshine_is_video flag in upload params' );
-				} else {
-					// Make sure flag is not set for non-videos
-					if ( uploader.settings.multipart_params.sunshine_is_video ) {
-						delete uploader.settings.multipart_params.sunshine_is_video;
-					}
+			$( '#sunshine-gallery-images-processing div.status' ).html( '<?php echo esc_js( __( 'Saving image order...', 'sunshine-photo-cart' ) ); ?>' );
+			$.post( ajaxurl, {
+				action: 'sunshine_gallery_upload_order',
+				security: uploader.settings.multipart_params.security,
+				gallery_id: uploader.settings.multipart_params.gallery_id,
+				image_ids: image_ids.join( ',' )
+			}).done( function( response ) {
+				if ( ! response || response.success !== true ) {
+					upload_error( '<?php echo esc_js( __( 'The new images were added, but their order could not be saved.', 'sunshine-photo-cart' ) ); ?>' );
 				}
-			});
-		});
+			}).fail( function() {
+				upload_error( '<?php echo esc_js( __( 'The new images were added, but their order could not be saved.', 'sunshine-photo-cart' ) ); ?>' );
+			}).always( complete );
+		};
 
-		uploader.bind( 'BeforeUpload', function(up, file) {
-			activeUploads++;
-			console.log( 'SUNSHINE: Before upload:', file.name, '(active:', activeUploads, ')' );
-			console.log( 'SUNSHINE: Upload params:', up.settings.multipart_params );
-			var ext = file.name.split('.').pop().toLowerCase();
-			var videoExts = ['mp4', 'mov', 'avi', 'wmv', 'flv', 'webm', 'mkv'];
-			if ( videoExts.indexOf( ext ) !== -1 ) {
-				up.settings.multipart_params.sunshine_is_video = true;
-				console.log( 'SUNSHINE: Video file, setting sunshine_is_video flag' );
-			} else {
-				if ( up.settings.multipart_params.sunshine_is_video ) {
-					delete up.settings.multipart_params.sunshine_is_video;
-				}
+		var upload_next = function() {
+			while ( upload_active < upload_limit && upload_waiting.length ) {
+				upload_send( upload_waiting.shift() );
 			}
-		});
-
-		uploader.bind( 'BeforeUpload', function(up, file) {
-			console.log( 'SUNSHINE: BeforeUpload event:', file.name );
-			var ext = file.name.split('.').pop().toLowerCase();
-			var videoExts = ['mp4', 'mov', 'avi', 'wmv', 'flv', 'webm', 'mkv'];
-			if ( videoExts.indexOf( ext ) !== -1 ) {
-				up.settings.multipart_params.sunshine_is_video = true;
-				console.log( 'SUNSHINE: Video file, setting sunshine_is_video flag before upload' );
-			} else {
-				if ( up.settings.multipart_params.sunshine_is_video ) {
-					delete up.settings.multipart_params.sunshine_is_video;
-				}
+			if ( ! upload_running() ) {
+				upload_finish();
 			}
-			console.log( 'SUNSHINE: Upload params:', up.settings.multipart_params );
-		});
+		};
 
-		uploader.bind( 'FileUploaded', function(up, file, response) {
-			activeUploads--;
-			console.log( 'SUNSHINE: FileUploaded event:', file.name, '(active:', activeUploads, ')' );
-			console.log( 'SUNSHINE: Response:', response.response );
-			var result = $.parseJSON( response.response );
-			console.log( 'SUNSHINE: Parsed result:', result );
-			if ( result.success === true ) {
+		var upload_reply = function( file, body ) {
+			var result = null;
+			try {
+				result = JSON.parse( body );
+			} catch ( e ) {
+				result = null;
+			}
+			console.log( 'SUNSHINE: Upload reply:', file.name, result );
+			if ( result && result.success === true && result.data.extra_file ) {
+				// A file an add-on keeps that isn't a photo: say where it went.
 				current_image_count++;
 				$( '#sunshine-gallery-images-processing span.processed' ).html( current_image_count );
-				$( '#sunshine-gallery-images-processing div.status span.current-file' ).html( file.name + ' uploaded' );
+				upload_error( result.data.message ).addClass( 'sunshine-gallery-upload-note' );
+			} else if ( result && result.success === true ) {
+				current_image_count++;
+				$( '#sunshine-gallery-images-processing span.processed' ).html( current_image_count );
+				upload_done.push( { position: file._sunshine_position, image_id: parseInt( result.data.image_id, 10 ) } );
 				if ( result.data.image_html ) {
 					var image_ids = $( 'input[name="selected_images"]' ).val();
 					$( 'input[name="selected_images"]' ).val( image_ids + ',' + result.data.image_id );
 					$( '#sunshine-gallery-image-list' ).append( result.data.image_html );
 					total_images++;
-					console.log( 'SUNSHINE: Image added to gallery, ID:', result.data.image_id );
 					jQuery( document ).trigger( 'refresh_images' );
 				} else {
-					console.log( 'SUNSHINE: No image_html in response, adding to files list' );
 					$( '#sunshine-gallery-images ul#files' ).append(
 						$('<li/>', {
 							'id': 'image-' + result.data.image_id,
-							html: result.file.name
+							text: file.name
 						})
 					);
 				}
+			} else if ( result && result.data && result.data.error ) {
+				upload_error( file.name + ' could not be uploaded: ' + result.data.error );
 			} else {
-				console.error( 'SUNSHINE: Upload failed:', result.data.error );
-				$( '#sunshine-gallery-image-errors' ).append( '<li>' + result.data.file + ' could not be uploaded: ' + result.data.error + '</li>' );
+				<?php /* translators: %s: file name */ ?>
+				upload_error( '<?php echo esc_js( __( '%s could not be uploaded: the server sent back an answer that was not understood.', 'sunshine-photo-cart' ) ); ?>'.replace( '%s', file.name ) );
 			}
-		});
+		};
 
-		uploader.bind( 'ChunkUploaded', function(up, file, info) {
-			var percent = Math.round( 100 - ( ( (info.total - info.offset) / info.total ) * 100 ) );
-			$( '#sunshine-gallery-images-processing div.status span.current-file').html( 'Uploading file "'+file.name+'" ('+percent+'%)' );
-		});
+		var upload_send = function( file ) {
+			var tries = file._sunshine_tries || 0;
+			var waits = file._sunshine_waits || 0;
+			upload_active++;
+			upload_sending[ file.id ] = file.name;
+			upload_status_line();
+			file.status = plupload.UPLOADING;
 
-		uploader.bind('Error', function(up, err) {
-			activeUploads--;
-			console.error( 'SUNSHINE: Upload error:', err, '(active:', activeUploads, ')' );
+			var finish = function( status ) {
+				file.status = status;
+				delete upload_sending[ file.id ];
+				upload_active--;
+				upload_status_line();
+				upload_next();
+			};
 
-			var transientStatuses = [502, 503, 504];
-			var maxRetries = 3;
+			// Give up the spot while waiting, then go back to the front of the line,
+			// so a file sent again also waits its turn.
+			var upload_again_later = function( delay ) {
+				upload_retrying++;
+				finish( plupload.QUEUED );
+				$( '#sunshine-gallery-images-processing div.status span.current-file' ).text( ' Retrying ' + file.name + '...' );
+				setTimeout( function() {
+					upload_retrying--;
+					upload_waiting.unshift( file );
+					upload_next();
+				}, delay );
+			};
 
-			// Retry transient HTTP errors with exponential backoff
-			if ( err.file && err.code === plupload.HTTP_ERROR && transientStatuses.indexOf( err.status ) !== -1 ) {
-				err.file._retries = ( err.file._retries || 0 ) + 1;
-				if ( err.file._retries <= maxRetries ) {
-					var delay = 1000 * Math.pow( 2, err.file._retries - 1 ); // 1s, 2s, 4s
-					console.log( 'SUNSHINE: Retrying ' + err.file.name + ' (attempt ' + err.file._retries + '/' + maxRetries + ') in ' + delay + 'ms' );
-					$( '#sunshine-gallery-images-processing div.status span.current-file' ).html( 'Retrying ' + err.file.name + '...' );
-					setTimeout( function() {
-						err.file.status = plupload.QUEUED;
-						up.start();
-					}, delay );
+			var attempt = function() {
+				var native_file = file.getNative();
+				if ( ! native_file ) {
+					upload_error( file.name + ' could not be uploaded: ' + '<?php echo esc_js( __( 'This browser cannot send the file.', 'sunshine-photo-cart' ) ); ?>' );
+					finish( plupload.FAILED );
 					return;
 				}
+
+				// Same fields Plupload sent, so the upload handler and any add-on
+				// watching it see the same request as before.
+				var data = new FormData();
+				$.each( uploader.settings.multipart_params, function( key, value ) {
+					if ( 'sunshine_is_video' !== key ) {
+						data.append( key, value );
+					}
+				});
+				if ( upload_video_exts.indexOf( file.name.split( '.' ).pop().toLowerCase() ) !== -1 ) {
+					data.append( 'sunshine_is_video', true );
+				}
+				// Same on every try of this file, so the server can tell a try apart from a new photo.
+				data.append( 'sunshine_upload_id', file.id );
+				data.append( 'name', file.name );
+				data.append( uploader.settings.file_data_name, native_file, file.name );
+
+				$.ajax({
+					url: uploader.settings.url,
+					type: 'POST',
+					data: data,
+					processData: false,
+					contentType: false,
+					dataType: 'text'
+				}).done( function( body ) {
+					// An earlier try of this file is still being added on the server.
+					// Check back instead of adding it again.
+					if ( upload_still_working( body ) && waits < upload_max_waits ) {
+						waits++;
+						file._sunshine_waits = waits;
+						console.log( 'SUNSHINE: ' + file.name + ' is still being added from an earlier try, checking again soon' );
+						upload_again_later( 10000 );
+						return;
+					}
+					upload_reply( file, body );
+					finish( plupload.DONE );
+				}).fail( function( xhr ) {
+					console.error( 'SUNSHINE: Upload error:', file.name, xhr.status );
+					if ( upload_busy_statuses.indexOf( xhr.status ) !== -1 ) {
+						// The server is too busy for several at once. Send the rest of
+						// this upload one at a time, the way it always worked.
+						if ( upload_limit > 1 ) {
+							console.log( 'SUNSHINE: Server busy, sending one file at a time' );
+							upload_limit = 1;
+						}
+						tries++;
+						if ( tries <= upload_max_retries ) {
+							var delay = 1000 * Math.pow( 2, tries - 1 ); // 1s, 2s, 4s
+							console.log( 'SUNSHINE: Retrying ' + file.name + ' (attempt ' + tries + '/' + upload_max_retries + ') in ' + delay + 'ms' );
+							file._sunshine_tries = tries;
+							upload_again_later( delay );
+							return;
+						}
+						upload_error( file.name + ': HTTP Error. (Your server could not process the image, contact your web host)' );
+					} else {
+						upload_error( file.name + ': HTTP Error. (' + xhr.status + ')' );
+					}
+					finish( plupload.FAILED );
+				});
+			};
+
+			attempt();
+		};
+
+		uploader.bind( 'FilesAdded', function(up, files){
+			var hundredmb = 100 * 1024 * 1024, max = parseInt(up.settings.max_file_size, 10);
+			plupload.each(files, function(file){
+				if ( max > hundredmb && file.size > hundredmb && up.runtime != 'html5' ){
+					alert( 'Your file was too large' );
+				}
+			});
+
+			if ( upload_running() ) {
+				// Added while an upload is running: these join the end of it.
+				var $total = $( '#sunshine-gallery-images-processing span.total-files' );
+				$total.html( ( parseInt( $total.html(), 10 ) || 0 ) + files.length );
+			} else {
+				current_image_count = 0;
+				$( '#sunshine-gallery-image-errors li' ).not( upload_refused ).remove();
+				$( '#sunshine-gallery-images-processing').removeClass( 'success' );
+				$( '#sunshine-gallery-images-processing div.status' ).html( 'Uploading <span class="processed">0</span> of <span class="total-files">' + files.length + '</span> files...<span class="current-file"></span>' );
+				$( '#sunshine-gallery-images-processing' ).show();
 			}
 
-			// Non-retryable or retries exhausted
-			if ( err.status == 504 || err.status == 503 || err.status == 502 ) {
-				$( '#sunshine-gallery-image-errors' ).append( '<li>' + err.file.name + ': ' + err.message + ' (Your server could not process the image, contact your web host)</li>' );
-			} else {
-				$( '#sunshine-gallery-image-errors' ).append( '<li>' + err.file.name + ': ' + err.message + ' (' + err.code + ', ' + err.status + ')</li>' );
+			upload_refused = [];
+
+			up.refresh();
+			// Wait a moment so the Video Sales FilesAdded handler can take videos out
+			// first. Files still in Plupload's list after that are sent here.
+			upload_pending += files.length;
+			setTimeout( function() {
+				upload_pending -= files.length;
+				plupload.each( files, function( file ) {
+					if ( ! up.getFile( file.id ) || file.status !== plupload.QUEUED ) {
+						return;
+					}
+					upload_position++;
+					file._sunshine_position = upload_position;
+					upload_waiting.push( file );
+				});
+				upload_next();
+			}, 50 );
+		});
+
+		// Plupload's own errors, like a file type the filter turned away. Upload
+		// errors are handled where the file is sent.
+		uploader.bind('Error', function(up, err) {
+			console.error( 'SUNSHINE: Upload error:', err );
+			if ( err.file ) {
+				// Plupload turns a file away before FilesAdded, which clears the
+				// error list when a new upload starts. Kept apart so it survives that.
+				upload_refused.push( upload_error( err.file.name + ': ' + err.message + ' (' + err.code + ')' ).get( 0 ) );
 			}
 		});
 
@@ -1170,7 +1336,58 @@ function sunshine_gallery_admin_ajax_upload() {
 		wp_send_json_error( array( 'error' => __( 'You do not have permission to upload files', 'sunshine-photo-cart' ) ) );
 	}
 
+	// The uploader sends a photo again when the server took too long to answer.
+	// The web server stops waiting, but PHP usually keeps going and adds the photo,
+	// so sending it again would add it twice. Every try of a file carries the same
+	// upload ID: a try that comes while the first is still working is told to check
+	// back, and a try that finds the photo already in the gallery answers with it.
+	$upload_id = isset( $_POST['sunshine_upload_id'] ) ? sanitize_key( wp_unslash( $_POST['sunshine_upload_id'] ) ) : '';
+	if ( $upload_id ) {
+		// Held until this request ends. As long as an upload request may run.
+		if ( ! sunshine_import_lock( 'upload_' . $gallery_id . '_' . $upload_id, 11 * MINUTE_IN_SECONDS ) ) {
+			wp_send_json_error(
+				array(
+					'still_working' => true,
+					'error'         => __( 'The server is still adding this photo from an earlier try. Check the gallery before sending it again.', 'sunshine-photo-cart' ),
+				)
+			);
+		}
+		// The photo is saved before its sizes are made and it joins the gallery, so
+		// only a photo in the gallery is done. One that isn't is left from a try that
+		// stopped partway: remove it and add the photo again.
+		$existing = sunshine_gallery_find_uploaded_image( $gallery_id, $upload_id );
+		if ( $existing && in_array( $existing, array_map( 'intval', sunshine_get_gallery( $gallery_id )->get_image_ids() ), true ) ) {
+			wp_send_json_success(
+				array(
+					'image_id'      => $existing,
+					'file_name'     => basename( get_attached_file( $existing ) ),
+					'image_html'    => sunshine_admin_gallery_image_thumbnail( $existing, false ),
+					'already_added' => true,
+				)
+			);
+		}
+		if ( $existing ) {
+			SPC()->log( sprintf( 'CORE: Removing photo %d left from an earlier try that stopped partway', $existing ) );
+			wp_delete_attachment( $existing, true );
+		}
+		$tag_upload = function ( $attachment_id ) use ( &$tag_upload, $upload_id, $gallery_id ) {
+			if ( (int) wp_get_post_parent_id( $attachment_id ) === $gallery_id ) {
+				add_post_meta( $attachment_id, '_sunshine_upload_id', $upload_id, true );
+				remove_action( 'add_attachment', $tag_upload );
+			}
+		};
+		add_action( 'add_attachment', $tag_upload );
+	}
+
 	sunshine_doing_upload( $gallery_id );
+
+	// Several photos can arrive for the same gallery at once. Picking a file name
+	// that isn't taken and moving the file in is one step per photo, or two photos
+	// could pick the same name and one would replace the other. Two requests also
+	// can't both make the gallery's folder. It only takes a moment; making the
+	// image sizes after it still runs side by side.
+	$file_lock = 'gallery_files_' . $gallery_id;
+	$file_locked = sunshine_import_lock_wait( $file_lock );
 
 	// Check upload directory permissions
 	$upload_dir = wp_upload_dir();
@@ -1197,6 +1414,10 @@ function sunshine_gallery_admin_ajax_upload() {
 			)
 		);
 
+		if ( $file_locked ) {
+			sunshine_import_unlock( $file_lock );
+		}
+
 		if ( isset( $file_upload['error'] ) ) {
 			SPC()->log( sprintf( 'Upload error: %s', $file_upload['error'] ) );
 			wp_send_json_error( array( 'error' => $file_upload['error'] ) );
@@ -1217,6 +1438,19 @@ function sunshine_gallery_admin_ajax_upload() {
 				wp_send_json_error( array( 'error' => $e->getMessage() ) );
 				return;
 			}
+		} else {
+			// Not a photo, but an add-on allows its file type (Digital Downloads sends a PDF along
+			// with the photo of the same name), so the file stays with the gallery's files.
+			$file_name = wp_basename( $file_upload['file'] );
+			SPC()->log( 'CORE: Saved a file that is not an image: ' . $file_name );
+			wp_send_json_success(
+				array(
+					'extra_file' => true,
+					'file_name'  => $file_name,
+					/* translators: %s is the file name */
+					'message'    => sprintf( __( '%s was saved with this gallery\'s files. It is not a photo, so it is not shown with the photos.', 'sunshine-photo-cart' ), $file_name ),
+				)
+			);
 		}
 
 		// Log final memory usage
@@ -1227,6 +1461,52 @@ function sunshine_gallery_admin_ajax_upload() {
 		wp_send_json_error( array( 'error' => $e->getMessage() ) );
 		return;
 	}
+}
+
+/**
+ * Find the photo a gallery upload already added, by the upload ID its file was sent with.
+ *
+ * @param int    $gallery_id Gallery the photo was sent to.
+ * @param string $upload_id  The uploader's ID for that file, the same on every try.
+ * @return int Attachment ID, or 0 when that file hasn't been added.
+ */
+function sunshine_gallery_find_uploaded_image( $gallery_id, $upload_id ) {
+	$found = get_posts(
+		array(
+			'post_type'        => 'attachment',
+			'post_status'      => 'any',
+			'post_parent'      => $gallery_id,
+			'meta_key'         => '_sunshine_upload_id',
+			'meta_value'       => $upload_id,
+			'fields'           => 'ids',
+			'posts_per_page'   => 1,
+			'suppress_filters' => true,
+		)
+	);
+	return $found ? (int) $found[0] : 0;
+}
+
+add_action( 'wp_ajax_sunshine_gallery_upload_order', 'sunshine_gallery_admin_ajax_upload_order' );
+/**
+ * Put the photos of one upload back in the order they were added.
+ *
+ * The gallery uploader sends several photos at once, so they finish out of
+ * order. When the upload is done it sends the new photos here in the order they
+ * were added.
+ */
+function sunshine_gallery_admin_ajax_upload_order() {
+
+	check_ajax_referer( 'sunshine_gallery_upload', 'security' );
+
+	$gallery = sunshine_admin_gallery_ajax_check( isset( $_POST['gallery_id'] ) ? absint( $_POST['gallery_id'] ) : 0 );
+	if ( ! current_user_can( 'upload_files' ) ) {
+		wp_send_json_error( array( 'error' => __( 'You do not have permission to upload files', 'sunshine-photo-cart' ) ) );
+	}
+
+	$image_ids = isset( $_POST['image_ids'] ) ? explode( ',', sanitize_text_field( wp_unslash( $_POST['image_ids'] ) ) ) : array();
+	$gallery->order_added_images( $image_ids );
+
+	wp_send_json_success();
 }
 
 function sunshine_insert_gallery_image( $file_path, $gallery_id, $result = 'json', $watermark = true ) {
@@ -1426,7 +1706,11 @@ function sunshine_gallery_image_sort() {
 	// The image ids passed are only what is currently visible. There could be more in the gallery because of pagination.
 	// So we are only going to rebuild the same amount of gallery image ids that are passsed.
 
+	// Take a turn with uploads that may be adding to the list right now.
+	$locked = $gallery->lock_image_ids();
+
 	// Get image ids first.
+	wp_cache_delete( $gallery->get_id(), 'post_meta' );
 	$existing_image_ids = $gallery->get_image_ids();
 
 	// Sorting can only reorder images already in this gallery, never add others to it.
@@ -1442,6 +1726,10 @@ function sunshine_gallery_image_sort() {
 	$final_image_ids = array_merge( $sorted_image_ids, $existing_image_ids );
 
 	$gallery->set_image_ids( $final_image_ids );
+
+	if ( $locked ) {
+		sunshine_import_unlock( 'gallery_images_' . $gallery->get_id() );
+	}
 
 	wp_send_json_success();
 }
@@ -1501,7 +1789,9 @@ function sunshine_gallery_image_featured() {
 		sunshine_admin_gallery_ajax_check( $gallery_id );
 		$current_post_thumbnail_id = get_post_thumbnail_id( $gallery_id );
 		if ( $image_id == $current_post_thumbnail_id ) {
-			set_post_thumbnail( $gallery_id, 1 );
+			delete_post_thumbnail( $gallery_id );
+			// The gallery now uses its first image as the cover, which may not have the cover size yet.
+			sunshine_make_cover_size_image( $gallery_id );
 			wp_send_json_success(
 				array(
 					'image_id'  => $image_id,
@@ -1519,100 +1809,6 @@ function sunshine_gallery_image_featured() {
 		}
 	}
 	wp_send_json_error();
-}
-
-add_action( 'save_post', 'sunshine_make_cover_size_image', 10, 2 );
-function sunshine_make_cover_size_image( $post_id, $post = '' ) {
-
-	if ( 'sunshine-gallery' != get_post_type( $post_id ) || SPC()->get_option( 'theme_gallery' ) != 'cover' ) {
-		return;
-	}
-
-	$gallery           = sunshine_get_gallery( $post_id );
-	$featured_image_id = $gallery->get_featured_image_id();
-	if ( empty( $featured_image_id ) ) {
-		return;
-	}
-
-	$full_image_path = get_attached_file( $featured_image_id );
-	$metadata        = wp_get_attachment_metadata( $featured_image_id );
-
-	// Check if image already exists, don't remake if it does.
-	if ( ! empty( $metadata['sizes']['sunshine-cover']['file'] ) ) {
-		$existing_image_path = str_replace(
-			wp_basename( $full_image_path ),
-			wp_basename( $metadata['sizes']['sunshine-cover']['file'] ),
-			$full_image_path
-		);
-		if ( file_exists( $existing_image_path ) ) {
-			return;
-		}
-	}
-
-	// Make the new cover image and save to metadata.
-	$image_data = image_make_intermediate_size( $full_image_path, 1800, 1800, false );
-	if ( $image_data ) {
-		$metadata['sizes']['sunshine-cover'] = $image_data;
-		$metadata                            = sunshine_secure_intermediate_file_names( $metadata, $full_image_path, array( 'sunshine-cover' ) );
-	} else {
-		// No cover copy made (image smaller than 1800px or resize failed); drop any false entry older versions saved.
-		unset( $metadata['sizes']['sunshine-cover'] );
-	}
-	wp_update_attachment_metadata( $featured_image_id, $metadata );
-
-}
-
-
-add_action( 'save_post', 'sunshine_gallery_save_post', 10, 2 );
-function sunshine_gallery_save_post( $post_id, $post = '' ) {
-
-	if ( 'sunshine-gallery' != get_post_type( $post_id ) ) {
-		return;
-	}
-
-	$gallery = sunshine_get_gallery( $post_id );
-
-	// Set default password if none provided and status is password.
-	if ( $gallery->get_status() == 'password' && empty( $gallery->get_password() ) ) {
-		$gallery->update_meta_value( 'password', strtoupper( sunshine_random_string( 10 ) ) );
-	}
-
-	if ( SPC()->get_option( 'theme' ) != 'cover' ) {
-		return;
-	}
-
-	// Create cover image if using Cover theme.
-	$featured_image_id = $gallery->get_featured_image_id();
-	if ( empty( $featured_image_id ) ) {
-		return;
-	}
-
-	$full_image_path = get_attached_file( $featured_image_id );
-	$metadata        = wp_get_attachment_metadata( $featured_image_id );
-
-	// Check if image already exists, don't remake if it does.
-	if ( ! empty( $metadata['sizes']['sunshine-cover']['file'] ) ) {
-		$existing_image_path = str_replace(
-			wp_basename( $full_image_path ),
-			wp_basename( $metadata['sizes']['sunshine-cover']['file'] ),
-			$full_image_path
-		);
-		if ( file_exists( $existing_image_path ) ) {
-			return;
-		}
-	}
-
-	// Make the new cover image and save to metadata.
-	$image_data = image_make_intermediate_size( $full_image_path, 1800, 1800, false );
-	if ( $image_data ) {
-		$metadata['sizes']['sunshine-cover'] = $image_data;
-		$metadata                            = sunshine_secure_intermediate_file_names( $metadata, $full_image_path, array( 'sunshine-cover' ) );
-	} else {
-		// No cover copy made (image smaller than 1800px or resize failed); drop any false entry older versions saved.
-		unset( $metadata['sizes']['sunshine-cover'] );
-	}
-	wp_update_attachment_metadata( $featured_image_id, $metadata );
-
 }
 
 add_filter( 'sunshine_meta_gallery_images_validate', 'sunshine_meta_gallery_images_unique' );
@@ -1660,7 +1856,18 @@ function sunshine_directory_to_options( $path = __DIR__, $selected_dir = '', $le
 					$path_array             = array_reverse( explode( '/', $fullpath ) );
 					$this_folder_path_array = array_slice( $path_array, 0, $level + 1 );
 					$value                  = join( '/', array_reverse( $this_folder_path_array ) );
-					echo '<option value="' . esc_attr( $value ) . '" data-count="' . intval( $count ) . '" ' . selected( $selected_dir, $value, 0 ) . '>' . esc_html( $name ) . ' (' . esc_html( $count ) . ' ' . esc_html__( 'images', 'sunshine-photo-cart' ) . ')</option>';
+					/* translators: %d: number of photos in the folder */
+					$count_label = sprintf( _n( '%d image', '%d images', $count, 'sunshine-photo-cart' ), $count );
+					/**
+					 * Filters the count shown in brackets after a folder name in the FTP folder list.
+					 *
+					 * @since 3.8.3
+					 * @param string $count_label Default label: photos directly in this folder.
+					 * @param string $fullpath    Full path to the folder.
+					 * @param int    $count       Number of photos directly in this folder.
+					 */
+					$count_label = apply_filters( 'sunshine_directory_option_count_label', $count_label, $fullpath, $count );
+					echo '<option value="' . esc_attr( $value ) . '" data-count="' . intval( $count ) . '" ' . selected( $selected_dir, $value, 0 ) . '>' . esc_html( $name ) . ' (' . esc_html( $count_label ) . ')</option>';
 				// }
 				sunshine_directory_to_options( $fullpath, $selected_dir, $level + 1 );
 			}
@@ -2050,6 +2257,149 @@ function sunshine_gallery_terms_agreements_table( $agreements, $show_gallery = f
 			$html .= esc_html( $label );
 		}
 		$html .= '</td></tr>';
+	}
+	$html .= '</tbody></table>';
+	return $html;
+}
+
+add_action( 'sunshine_meta_gallery_protection_log_display', 'sunshine_meta_gallery_protection_log_display' );
+/**
+ * Show recorded screenshot, save and print attempts on the gallery edit screen.
+ */
+function sunshine_meta_gallery_protection_log_display() {
+	global $post;
+	$attempts = sunshine_get_protection_attempts(
+		array(
+			'gallery_id' => $post->ID,
+			'limit'      => 500,
+		)
+	);
+	if ( empty( $attempts ) ) {
+		if ( SPC()->get_option( 'protection_log' ) ) {
+			esc_html_e( 'Nobody has tried to take a screenshot, save or print photos in this gallery yet', 'sunshine-photo-cart' );
+		} else {
+			esc_html_e( 'Recording attempts is off. Turn on "Record attempts" in Settings > Galleries > Image Protection.', 'sunshine-photo-cart' );
+		}
+		return;
+	}
+	$total = sunshine_count_protection_attempts( array( 'gallery_id' => $post->ID ) );
+	echo '<p>';
+	if ( $total > count( $attempts ) ) {
+		/* translators: %1$s is the total number of attempts, %2$s is how many are shown */
+		echo esc_html( sprintf( __( '%1$s attempts in all. The newest %2$s are shown.', 'sunshine-photo-cart' ), number_format_i18n( $total ), number_format_i18n( count( $attempts ) ) ) );
+	} else {
+		/* translators: %s is the number of attempts */
+		echo esc_html( sprintf( _n( '%s attempt', '%s attempts', $total, 'sunshine-photo-cart' ), number_format_i18n( $total ) ) );
+	}
+	echo ' <a href="' . esc_url( admin_url( 'edit.php?post_type=sunshine-gallery&page=sunshine-protection-log' ) ) . '">' . esc_html__( 'See all galleries', 'sunshine-photo-cart' ) . '</a>';
+	echo '</p>';
+	echo wp_kses_post( sunshine_protection_log_table( $attempts ) );
+}
+
+/**
+ * The Protection Log page under the Sunshine menu: every recorded attempt, newest first.
+ */
+function sunshine_protection_log_page() {
+	$per_page = 50;
+	$paged    = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only picks the page.
+	$total    = sunshine_count_protection_attempts( array( 'all' => true ) );
+	$attempts = sunshine_get_protection_attempts(
+		array(
+			'all'    => true,
+			'limit'  => $per_page,
+			'offset' => ( $paged - 1 ) * $per_page,
+		)
+	);
+	$pages    = paginate_links(
+		array(
+			'base'    => add_query_arg( 'paged', '%#%' ),
+			'format'  => '',
+			'current' => $paged,
+			'total'   => (int) ceil( $total / $per_page ),
+		)
+	);
+	?>
+	<div class="wrap">
+		<h1><?php esc_html_e( 'Protection Log', 'sunshine-photo-cart' ); ?></h1>
+		<p>
+			<?php
+			echo esc_html__( 'Screenshot, save and print attempts in protected galleries, newest first.', 'sunshine-photo-cart' ) . ' ';
+			/* translators: %s is a link to the help doc */
+			printf( esc_html__( 'A record means a key or click was noticed, not that a screenshot was taken. %s', 'sunshine-photo-cart' ), '<a href="https://www.sunshinephotocart.com/docs/image-protection/" target="_blank">' . esc_html__( 'Learn more', 'sunshine-photo-cart' ) . '</a>' );
+			?>
+		</p>
+		<?php if ( empty( $attempts ) ) { ?>
+			<p><?php esc_html_e( 'Nobody has tried to take a screenshot, save or print photos yet', 'sunshine-photo-cart' ); ?></p>
+		<?php } else { ?>
+			<div class="tablenav top">
+				<div class="tablenav-pages">
+					<span class="displaying-num">
+						<?php
+						/* translators: %s is the number of attempts */
+						echo esc_html( sprintf( _n( '%s attempt', '%s attempts', $total, 'sunshine-photo-cart' ), number_format_i18n( $total ) ) );
+						?>
+					</span>
+					<?php echo wp_kses_post( (string) $pages ); ?>
+				</div>
+			</div>
+			<?php echo wp_kses_post( sunshine_protection_log_table( $attempts, true ) ); ?>
+			<div class="tablenav bottom">
+				<div class="tablenav-pages"><?php echo wp_kses_post( (string) $pages ); ?></div>
+			</div>
+		<?php } ?>
+	</div>
+	<?php
+}
+
+/**
+ * A table of recorded screenshot, save and print attempts, for the gallery and customer admin screens.
+ *
+ * @param array $attempts     Attempt records, newest first.
+ * @param bool  $show_gallery Add a column for the gallery (used on the customer screen).
+ * @return string HTML.
+ */
+function sunshine_protection_log_table( $attempts, $show_gallery = false ) {
+	$types = sunshine_get_protection_attempt_types();
+	$html  = '<table class="widefat striped"><thead><tr>';
+	$html .= '<th>' . esc_html__( 'Date', 'sunshine-photo-cart' ) . '</th>';
+	$html .= '<th>' . esc_html__( 'Who', 'sunshine-photo-cart' ) . '</th>';
+	if ( $show_gallery ) {
+		$html .= '<th>' . esc_html__( 'Gallery', 'sunshine-photo-cart' ) . '</th>';
+	}
+	$html .= '<th>' . esc_html__( 'Photo', 'sunshine-photo-cart' ) . '</th>';
+	$html .= '<th>' . esc_html__( 'What', 'sunshine-photo-cart' ) . '</th>';
+	$html .= '</tr></thead><tbody>';
+	foreach ( $attempts as $attempt ) {
+		$html .= '<tr><td>' . esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $attempt['time'] ) ) . '</td>';
+
+		$who = $attempt['email'] ? esc_html( $attempt['email'] ) : esc_html__( 'Guest', 'sunshine-photo-cart' );
+		if ( ! empty( $attempt['user_id'] ) ) {
+			$who = '<a href="' . esc_url( admin_url( 'edit.php?post_type=sunshine-gallery&page=sunshine-customers&customer=' . $attempt['user_id'] ) ) . '">' . $who . '</a>';
+		}
+		if ( ! empty( $attempt['ip'] ) ) {
+			$who .= '<br /><span class="description">' . esc_html( $attempt['ip'] ) . '</span>';
+		}
+		$html .= '<td>' . $who . '</td>';
+
+		if ( $show_gallery ) {
+			$html .= '<td>';
+			if ( $attempt['gallery_id'] && get_post( $attempt['gallery_id'] ) ) {
+				$html .= '<a href="' . esc_url( admin_url( 'post.php?post=' . $attempt['gallery_id'] . '&action=edit' ) ) . '">' . esc_html( get_the_title( $attempt['gallery_id'] ) ) . '</a>';
+			} else {
+				$html .= '&mdash;';
+			}
+			$html .= '</td>';
+		}
+
+		$html .= '<td>';
+		if ( $attempt['image_id'] && get_post( $attempt['image_id'] ) ) {
+			$html .= '<a href="' . esc_url( get_permalink( $attempt['image_id'] ) ) . '" target="_blank">' . esc_html( get_the_title( $attempt['image_id'] ) ) . '</a>';
+		} else {
+			$html .= '&mdash;';
+		}
+		$html .= '</td>';
+
+		$html .= '<td>' . esc_html( isset( $types[ $attempt['type'] ] ) ? $types[ $attempt['type'] ] : $attempt['type'] ) . '</td></tr>';
 	}
 	$html .= '</tbody></table>';
 	return $html;
