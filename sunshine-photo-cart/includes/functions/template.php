@@ -28,6 +28,20 @@ function sunshine_get_page_permalink( $page ) {
 	return false;
 }
 
+/**
+ * The layout picked in Settings > Design for the page being shown: 'theme' (the site's own theme),
+ * 'classic' or 'cover'. Galleries can have their own.
+ *
+ * @return string
+ */
+function sunshine_get_current_theme() {
+	$theme = '';
+	if ( ! empty( SPC()->frontend ) && SPC()->frontend->is_gallery() ) {
+		$theme = SPC()->get_option( 'theme_gallery' );
+	}
+	return $theme ? $theme : SPC()->get_option( 'theme', 'theme' );
+}
+
 function sunshine_locate_template( $template, $args = array(), $base = '' ) {
 
 	// See if it is in the WordPress theme
@@ -44,16 +58,7 @@ function sunshine_locate_template( $template, $args = array(), $base = '' ) {
 	}
 
 	// Next try the Sunshine theme.
-	$theme = '';
-	if ( ! empty( SPC()->frontend ) && SPC()->frontend->is_gallery() ) {
-		// Get the gallery theme option.
-		$theme = SPC()->get_option( 'theme_gallery' );
-	}
-	if ( empty( $theme ) ) {
-		// Use the general theme option.
-		$theme = SPC()->get_option( 'theme', 'theme' );
-	}
-	$base          = SUNSHINE_PHOTO_CART_PATH . 'themes/' . $theme;
+	$base          = SUNSHINE_PHOTO_CART_PATH . 'themes/' . sunshine_get_current_theme();
 	$template_path = trailingslashit( $base ) . $template . '.php';
 	if ( file_exists( $template_path ) ) {
 		return $template_path;
@@ -361,6 +366,28 @@ function sunshine_gallery_pagination( $gallery = '', $echo = true, $class = 'sun
 
 }
 
+/**
+ * The note shown above a grid of photos when some of them still show the processing
+ * placeholder, so customers know those photos are on their way. Empty when none are.
+ *
+ * @param Sunshine_Image[]      $images  The photos being shown.
+ * @param Sunshine_Gallery|null $gallery The gallery being shown, if the photos are from one.
+ * @return string
+ */
+function sunshine_processing_notice_html( $images, $gallery = null ) {
+	/**
+	 * Whether to explain the placeholder shown for photos that are still being processed.
+	 *
+	 * @param bool                  $show    True when one of the photos shown is still processing.
+	 * @param Sunshine_Gallery|null $gallery The gallery being shown; null on search results and favorites.
+	 * @param Sunshine_Image[]      $images  The photos being shown.
+	 */
+	if ( ! apply_filters( 'sunshine_show_processing_notice', sunshine_images_still_processing( $images ), $gallery, $images ) ) {
+		return '';
+	}
+	return sunshine_get_template_html( 'gallery/processing', array( 'gallery' => $gallery ) );
+}
+
 add_action( 'wp_ajax_sunshine_gallery_pagination', 'sunshine_gallery_pagination_load' );
 add_action( 'wp_ajax_nopriv_sunshine_gallery_pagination', 'sunshine_gallery_pagination_load' );
 function sunshine_gallery_pagination_load() {
@@ -384,7 +411,8 @@ function sunshine_gallery_pagination_load() {
 		}
 		wp_send_json_success(
 			array(
-				'html' => $html,
+				'html'   => $html,
+				'notice' => sunshine_processing_notice_html( $images, $gallery ),
 			)
 		);
 	}
@@ -661,7 +689,8 @@ function sunshine_image_nav( $image = '' ) {
 		$image = SPC()->frontend->current_image;
 	}
 
-	if ( ! $image->can_access() ) {
+	// A favorite opens on its own, but the rest of a still-locked gallery stays out of reach.
+	if ( ! $image->can_access() || ! $image->gallery->can_access() ) {
 		return false;
 	}
 	?>

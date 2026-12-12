@@ -20,6 +20,8 @@ class SPC_Email {
 	protected $args           = array(); // Args/variables to pass into the template
 	protected $search_replace = array();
 	protected $reply_to;
+	protected $sent = false; // Did wp_mail() take the last send() for at least one recipient.
+	protected $default_message = ''; // Used while the Message setting is empty.
 
 	public function __construct() {
 
@@ -77,9 +79,10 @@ class SPC_Email {
 			'placeholder' => $this->subject,
 		);
 		$fields['1300'] = array(
-			'name' => __( 'Message', 'sunshine-photo-cart' ),
-			'id'   => 'email_' . $this->id . '_message',
-			'type' => 'wysiwyg',
+			'name'    => __( 'Message', 'sunshine-photo-cart' ),
+			'id'      => 'email_' . $this->id . '_message',
+			'type'    => 'wysiwyg',
+			'default' => $this->default_message,
 			// 'description' => __( 'Added message to be included within the email template', 'sunshine-photo-cart' ),
 		);
 		return $fields;
@@ -93,8 +96,18 @@ class SPC_Email {
 		return $this->description;
 	}
 
+	/**
+	 * The Message setting, or the email's default message while that setting is empty. The
+	 * settings screen shows the default in an empty box too, so the email matches what's shown.
+	 *
+	 * @return string
+	 */
 	public function get_message() {
-		return SPC()->get_option( 'email_' . $this->id . '_message' );
+		$message = SPC()->get_option( 'email_' . $this->id . '_message' );
+		if ( empty( $message ) ) {
+			$message = $this->default_message;
+		}
+		return $message;
 	}
 
 	public function is_active() {
@@ -245,6 +258,8 @@ class SPC_Email {
 
 	public function send() {
 
+		$this->sent = false;
+
 		// Init the custom recipients from admin settings
 		if ( $this->custom_recipients ) {
 			$default_recipients = $this->get_default_recipients();
@@ -271,6 +286,7 @@ class SPC_Email {
 			SPC()->log( 'Email not sent: ' . $this->template );
 			SPC()->log( 'Recipients: ' . print_r( $this->recipients, 1 ) );
 			SPC()->log( 'Subject: ' . $this->subject );
+			$this->clear_message();
 			return false;
 		}
 
@@ -355,6 +371,7 @@ class SPC_Email {
 		foreach ( $this->recipients as $email ) {
 			$result = wp_mail( $email, $subject, $content, $headers, $attachments );
 			if ( $result ) {
+				$this->sent = true;
 				SPC()->log( 'Email sent to ' . $email . ': ' . $subject );
 			} else {
 				SPC()->log( 'FAILED: Email attempt to ' . $email . ': ' . $subject );
@@ -370,11 +387,32 @@ class SPC_Email {
 			}
 		}
 
-		$this->recipients = array();
-		$this->content    = '';
+		$this->clear_message();
 
 		return $content;
 
+	}
+
+	/**
+	 * Forget who this message was for and what it said, so the next one sent in the same request
+	 * starts clean. reset() can't be used here: it also clears the default subject.
+	 */
+	private function clear_message() {
+		$this->recipients = array();
+		$this->content    = '';
+		$this->args       = array();
+		$this->reply_to   = '';
+	}
+
+	/**
+	 * Did wp_mail() take the last send() for at least one recipient. One bad address in a list
+	 * doesn't make it a failed email. send() itself returns the email's content, even when
+	 * wp_mail() fails.
+	 *
+	 * @return bool
+	 */
+	public function was_sent() {
+		return $this->sent;
 	}
 
 	function reset() {

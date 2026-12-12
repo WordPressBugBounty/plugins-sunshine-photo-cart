@@ -15,7 +15,7 @@ class SPC_Update {
 			$this->need_update = true;
 		}
 
-		$this->update_actions = array( '3.0', '3.0.17', '3.0.18', '3.5.6', '3.6.0', '3.6.2', '3.6.3', '3.6.10', '3.6.10.1', '3.6.12' );
+		$this->update_actions = array( '3.0', '3.0.17', '3.0.18', '3.5.6', '3.6.0', '3.6.2', '3.6.3', '3.6.10', '3.6.10.1', '3.6.12', '3.8.4' );
 
 		add_action( 'admin_init', array( $this, 'update_check' ) );
 		add_action( 'admin_menu', array( $this, 'menu' ) );
@@ -43,6 +43,7 @@ class SPC_Update {
 		add_action( 'sunshine_update_3.6.10', array( $this, 'update_3_6_10' ) );
 		add_action( 'sunshine_update_3.6.10.1', array( $this, 'update_3_6_10_1' ) );
 		add_action( 'sunshine_update_3.6.12', array( $this, 'update_3_6_12' ) );
+		add_action( 'sunshine_update_3.8.4', array( $this, 'update_3_8_4' ) );
 
 		add_action( 'activated_plugin', array( $this, 'check_plugin_activation' ), 10, 2 );
 		add_action( 'admin_notices', array( $this, 'show_deactivation_notice' ), 10, 2 );
@@ -150,6 +151,10 @@ class SPC_Update {
 
 		sunshine_set_roles();
 
+		// Emails added in an update start on for existing stores. Only the ones named here, so
+		// add-on emails a store never set up don't turn on by themselves.
+		sunshine_install_email_defaults( array( 'gallery-reopened' ) );
+
 		// Ensure the lab-file signing secret exists (autoloaded) before any
 		// signed URL is minted, so first use never races to create it.
 		if ( function_exists( 'sunshine_get_file_signing_secret' ) ) {
@@ -232,6 +237,90 @@ class SPC_Update {
 		global $wpdb;
 		// Delete all usermeta with key "sunshine_customer_notes"
 		$wpdb->query( "DELETE FROM {$wpdb->prefix}usermeta WHERE meta_key = 'sunshine_customer_notes'" );
+	}
+
+	/**
+	 * Customers' saved order counts used to include every order, paid or not, and some saved
+	 * totals were left at 0. Work both out again from the orders that count as sales now (paid,
+	 * or refunded with some money kept), with one query rather than loading each customer's
+	 * orders. Also saves visitor emails lowercase, so one person typed with different capital
+	 * letters is one person.
+	 */
+	public function update_3_8_4() {
+		global $wpdb;
+
+		$statuses = array_merge( sunshine_order_statuses_paid(), array( 'refunded' ) );
+		$orders   = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT p.ID, MAX( cm.meta_value ) AS customer_id, MAX( t.slug ) AS status, MAX( tm.meta_value ) AS total, MAX( rm.meta_value ) AS refunds
+				FROM {$wpdb->posts} p
+				INNER JOIN {$wpdb->postmeta} cm ON cm.post_id = p.ID AND cm.meta_key = 'customer_id'
+				INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
+				INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'sunshine-order-status'
+				INNER JOIN {$wpdb->terms} t ON t.term_id = tt.term_id
+				LEFT JOIN {$wpdb->postmeta} tm ON tm.post_id = p.ID AND tm.meta_key = 'total'
+				LEFT JOIN {$wpdb->postmeta} rm ON rm.post_id = p.ID AND rm.meta_key = 'refunds'
+				WHERE p.post_type = 'sunshine-order' AND p.post_status = 'publish' AND t.slug IN ( " . implode( ',', array_fill( 0, count( $statuses ), '%s' ) ) . ' )
+				GROUP BY p.ID',
+				$statuses
+			)
+		); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- placeholders built from the statuses.
+
+		$stats = array(
+			'order_count'  => array(),
+			'order_totals' => array(),
+		);
+		foreach ( (array) $orders as $row ) {
+			// Few orders have refunds, so only those are loaded to take them off.
+			$total = empty( $row->refunds ) ? floatval( $row->total ) : sunshine_get_order( (int) $row->ID )->get_total_minus_refunds();
+			if ( ! sunshine_order_counts_in_sales( $row->status, $total ) ) {
+				continue;
+			}
+			$customer_id                           = (int) $row->customer_id;
+			$stats['order_count'][ $customer_id ]  = ( isset( $stats['order_count'][ $customer_id ] ) ? $stats['order_count'][ $customer_id ] : 0 ) + 1;
+			$stats['order_totals'][ $customer_id ] = ( isset( $stats['order_totals'][ $customer_id ] ) ? $stats['order_totals'][ $customer_id ] : 0 ) + $total;
+		}
+
+		// Write only the values that change: most stores have few wrong ones, so this stays
+		// quick even with thousands of customers.
+		foreach ( $stats as $key => $values ) {
+			$meta_key = SPC()->prefix . $key;
+			$saved    = $wpdb->get_results( $wpdb->prepare( "SELECT user_id, meta_value FROM {$wpdb->usermeta} WHERE meta_key = %s", $meta_key ), OBJECT_K );
+			$user_ids = array_unique( array_merge( array_map( 'intval', array_keys( $saved ) ), array_keys( $values ) ) );
+			foreach ( $user_ids as $user_id ) {
+				if ( $user_id <= 0 ) {
+					continue;
+				}
+				$value = isset( $values[ $user_id ] ) ? $values[ $user_id ] : 0;
+				$old   = isset( $saved[ $user_id ] ) ? floatval( $saved[ $user_id ]->meta_value ) : 0;
+				// Less than half a cent apart is the same total. Orders keep the ID of a customer
+				// who was deleted since: save nothing for them.
+				if ( abs( $value - $old ) >= 0.005 && get_userdata( $user_id ) ) {
+					update_user_meta( $user_id, $meta_key, $value );
+				}
+			}
+		}
+
+		// Gallery email lists: lowercase, one entry per person.
+		$lists = $wpdb->get_results( "SELECT pm.post_id, pm.meta_value FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id WHERE pm.meta_key = 'emails' AND p.post_type = 'sunshine-gallery'" );
+		foreach ( (array) $lists as $list ) {
+			$emails = maybe_unserialize( $list->meta_value );
+			if ( ! is_array( $emails ) ) {
+				continue;
+			}
+			$clean = array_values( array_unique( array_filter( array_map( 'sunshine_normalize_email', $emails ) ) ) );
+			if ( array_values( $emails ) !== $clean ) {
+				update_post_meta( (int) $list->post_id, 'emails', $clean );
+			}
+		}
+
+		// Terms agreements and screenshot attempts: lowercase emails.
+		foreach ( array( 'sunshine_terms_agreements', 'sunshine_protection_log' ) as $table ) {
+			$table = $wpdb->prefix . $table;
+			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) === $table ) {
+				$wpdb->query( "UPDATE {$table} SET email = LOWER( TRIM( email ) ) WHERE BINARY email <> BINARY LOWER( TRIM( email ) )" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed table names.
+			}
+		}
 	}
 
 	function update_3_6_12() {

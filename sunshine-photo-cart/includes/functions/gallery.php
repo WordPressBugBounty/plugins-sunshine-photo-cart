@@ -372,10 +372,46 @@ function sunshine_get_gallery_parent_map( $status = 'publish', $flush = false ) 
 	return $maps[ $key ];
 }
 
-add_action( 'delete_attachment', 'sunshine_remove_deleted_image_from_gallery', 10, 2 );
+add_action( 'delete_attachment', 'sunshine_delete_image_files_first', 998, 2 );
+/**
+ * Delete a photo's files before WordPress deletes its record.
+ *
+ * WordPress does it the other way around. When the host stopped a slow delete partway, the
+ * record was gone and the files stayed on the server with nothing left to find them by.
+ * This is WordPress's own function, so a plugin that keeps files used by a translated copy of
+ * the photo (WPML, Polylang) is still asked. Those also see this photo's own record, so they keep
+ * its files here and WordPress deletes them after the record, as before.
+ *
+ * Runs after other plugins are done with the photo, right before it leaves the gallery's list.
+ *
+ * @param int     $attachment_id Attachment being deleted.
+ * @param WP_Post $post          The attachment.
+ */
+function sunshine_delete_image_files_first( $attachment_id, $post = null ) {
+	$parent_id = $post ? (int) $post->post_parent : (int) wp_get_post_parent_id( $attachment_id );
+	// A photo whose gallery was just deleted has no gallery left, but still has its file name.
+	$in_gallery = $parent_id && 'sunshine-gallery' === get_post_type( $parent_id );
+	if ( ! $in_gallery && ! get_post_meta( $attachment_id, 'sunshine_file_name', true ) ) {
+		return;
+	}
+	$file = get_attached_file( $attachment_id );
+	if ( $file ) {
+		wp_delete_attachment_files( $attachment_id, wp_get_attachment_metadata( $attachment_id ), get_post_meta( $attachment_id, '_wp_attachment_backup_sizes', true ), $file );
+		// The name is free now. If the delete stops here and a new photo gets the same name, deleting
+		// this one again must not delete the new photo's files.
+		if ( ! file_exists( $file ) ) {
+			delete_post_meta( $attachment_id, '_wp_attached_file' );
+		}
+	}
+}
+
+add_action( 'delete_attachment', 'sunshine_remove_deleted_image_from_gallery', 999, 2 );
 /**
  * A gallery photo deleted anywhere (the Media Library, WP-CLI, another plugin) comes off its
  * gallery's photo list, so the gallery's count stays right.
+ *
+ * Runs last, so a delete that is stopped before its files are gone leaves the photo in the
+ * gallery, where it can be deleted again.
  *
  * @param int     $attachment_id Attachment being deleted.
  * @param WP_Post $post          The attachment.
@@ -426,6 +462,94 @@ function sunshine_get_gallery_descendant_ids( $gallery_id, $status = 'publish' )
 	}
 
 	return array_keys( $children );
+}
+
+/**
+ * Who has paid for an order from a gallery. An order from a gallery below it counts too. Only
+ * orders that count as sales count: paid ones, and refunded ones where some money was kept.
+ * Never pending (unpaid), failed, cancelled, fully refunded or trashed ones, and never test orders.
+ *
+ * @param int $gallery_id Gallery ID.
+ * @return array 'emails' (lowercase) and 'user_ids' of the buyers, and 'orders': order ID =>
+ *               'email', 'user_id' and 'total', the amount of that order's lines from these
+ *               galleries (before tax and shipping, after discounts, as saved on the order).
+ */
+function sunshine_get_gallery_buyers( $gallery_id ) {
+	global $wpdb;
+
+	$buyers      = array(
+		'emails'   => array(),
+		'user_ids' => array(),
+		'orders'   => array(),
+	);
+	$gallery_ids = array_merge( array( (int) $gallery_id ), array_map( 'intval', sunshine_get_gallery_descendant_ids( $gallery_id, 'any' ) ) );
+
+	$placeholders = implode( ',', array_fill( 0, count( $gallery_ids ), '%d' ) );
+	$lines        = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT oi.order_item_id, oi.order_id, m.meta_value AS line_totals FROM {$wpdb->prefix}sunshine_order_items oi LEFT JOIN {$wpdb->prefix}sunshine_order_itemmeta m ON m.order_item_id = oi.order_item_id AND m.meta_key = 'line_totals' WHERE oi.gallery_id IN ($placeholders)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$gallery_ids
+		)
+	);
+
+	// Each line's total as saved on the order. Orders from before line totals were saved work
+	// it out from the full order line.
+	$totals    = array();
+	$old_lines = array();
+	foreach ( $lines as $line ) {
+		$saved = maybe_unserialize( $line->line_totals );
+		if ( is_array( $saved ) && isset( $saved['total'] ) ) {
+			$line_total = (float) $saved['total'];
+		} else {
+			if ( ! isset( $old_lines[ $line->order_id ] ) ) {
+				$old_lines[ $line->order_id ] = array();
+				foreach ( sunshine_get_order( $line->order_id )->get_items() as $item ) {
+					$old_lines[ $line->order_id ][ (int) $item->get_id() ] = (float) $item->get_total();
+				}
+			}
+			$line_total = isset( $old_lines[ $line->order_id ][ (int) $line->order_item_id ] ) ? $old_lines[ $line->order_id ][ (int) $line->order_item_id ] : 0;
+		}
+		$order_id            = (int) $line->order_id;
+		$totals[ $order_id ] = ( isset( $totals[ $order_id ] ) ? $totals[ $order_id ] : 0 ) + $line_total;
+	}
+
+	foreach ( $totals as $order_id => $total ) {
+		// Trashed orders keep their items until the trash is emptied.
+		if ( 'sunshine-order' !== get_post_type( $order_id ) || 'trash' === get_post_status( $order_id ) ) {
+			continue;
+		}
+		$status = get_the_terms( $order_id, 'sunshine-order-status' );
+		if ( empty( $status ) || is_wp_error( $status ) ) {
+			continue;
+		}
+		// Paid orders, and refunded ones where some money was kept.
+		if ( ! sunshine_order_is_paid( $status[0]->slug ) && ! sunshine_get_order( $order_id )->counts_in_sales() ) {
+			continue;
+		}
+		// Test orders aren't real sales.
+		if ( 'test' === get_post_meta( $order_id, 'mode', true ) ) {
+			continue;
+		}
+		$email_address = strtolower( trim( (string) get_post_meta( $order_id, 'email', true ) ) );
+		if ( $email_address ) {
+			$buyers['emails'][ $email_address ] = $email_address;
+		}
+		$user_id = (int) get_post_meta( $order_id, 'customer_id', true );
+		if ( $user_id ) {
+			$buyers['user_ids'][ $user_id ] = $user_id;
+		}
+
+		$buyers['orders'][ $order_id ] = array(
+			'email'   => $email_address,
+			'user_id' => $user_id,
+			'total'   => sunshine_round_amount( $total ),
+		);
+	}
+
+	$buyers['emails']   = array_values( $buyers['emails'] );
+	$buyers['user_ids'] = array_values( $buyers['user_ids'] );
+
+	return $buyers;
 }
 
 function sunshine_get_image_dimensions( $size = 'thumbnail' ) {
@@ -769,10 +893,67 @@ function sunshine_gallery_terms_ask_email() {
  */
 function sunshine_get_known_visitor_email() {
 	if ( is_user_logged_in() ) {
-		return wp_get_current_user()->user_email;
+		return sunshine_normalize_email( wp_get_current_user()->user_email );
 	}
-	$email = SPC()->session->get( 'email' );
-	return is_email( $email ) ? $email : '';
+	return sunshine_normalize_email( SPC()->session->get( 'email' ) );
+}
+
+/**
+ * Add someone to a gallery's email list, as when they type their email at its prompt. The gallery
+ * stays open for them in this browser, and add-ons hear about each new address.
+ *
+ * @param SPC_Gallery $gallery The gallery.
+ * @param string      $email   Their email address.
+ * @return bool True when the address was new to the gallery.
+ */
+function sunshine_add_gallery_email( $gallery, $email ) {
+	$gallery_emails = SPC()->session->get( 'gallery_emails' );
+	if ( ! is_array( $gallery_emails ) ) {
+		$gallery_emails = array();
+	}
+	if ( ! in_array( $gallery->get_id(), $gallery_emails ) ) {
+		$gallery_emails[] = $gallery->get_id();
+		SPC()->session->set( 'gallery_emails', $gallery_emails );
+	}
+	// Only a new email (in any capital letters) is added and passed on to add-ons.
+	if ( ! $gallery->add_email( $email ) ) {
+		return false;
+	}
+	SPC()->log( 'Email address provided for ' . $gallery->get_name() . ': ' . $email );
+	do_action( 'sunshine_gallery_email', $email, $gallery->get_id() );
+	return true;
+}
+
+/**
+ * A visitor whose email Sunshine knows (they gave it at another gallery, or are logged in) isn't
+ * asked for it again. When they open a gallery that asks for an email, or a gallery or photo
+ * inside one, they're added to its email list as if they had typed it there.
+ *
+ * @param SPC_Gallery $gallery The gallery being opened.
+ */
+function sunshine_add_known_email_to_gallery( $gallery ) {
+	// Administrators are never asked, so they aren't added to anyone's list.
+	if ( current_user_can( 'sunshine_manage_options' ) ) {
+		return;
+	}
+	$email = sunshine_get_known_visitor_email();
+	if ( ! $email ) {
+		return;
+	}
+	// Checked on every visit, not once per gallery: the session outlives logging in and out, so the
+	// known email can change. The gallery's list skips addresses it already has.
+	$asks = array();
+	foreach ( array_merge( array( $gallery->get_id() ), get_post_ancestors( $gallery->get_id() ) ) as $gallery_id ) {
+		if ( 'email' === get_post_meta( $gallery_id, 'access_type', true ) ) {
+			$asks[] = sunshine_get_gallery( $gallery_id );
+		}
+	}
+	if ( ! $asks || ! $gallery->can_access() ) {
+		return;
+	}
+	foreach ( $asks as $asking_gallery ) {
+		sunshine_add_gallery_email( $asking_gallery, $email );
+	}
 }
 
 /**
@@ -903,6 +1084,7 @@ function sunshine_record_gallery_terms_agreement( $gallery, $email = '' ) {
 	);
 
 	$user_id = get_current_user_id();
+	$email   = sunshine_normalize_email( $email );
 	if ( empty( $email ) ) {
 		$email = sunshine_get_known_visitor_email();
 	}
@@ -951,18 +1133,18 @@ function sunshine_record_gallery_terms_agreement( $gallery, $email = '' ) {
 /**
  * What the current visitor still has to fill in before entering a gallery.
  *
- * @param SPC_Gallery $gallery    The gallery.
- * @param bool        $skip_email Skip the email gate (a favorited image was already reached once).
+ * @param SPC_Gallery $gallery          The gallery.
+ * @param bool        $already_unlocked Skip the password and email prompts (a favorited image was already reached once).
  * @return array password, email and terms, each true when needed. All false means nothing is needed.
  */
-function sunshine_get_gallery_access_fields( $gallery, $skip_email = false ) {
+function sunshine_get_gallery_access_fields( $gallery, $already_unlocked = false ) {
 	$terms = $gallery->terms_required();
-	$email = ! $skip_email && $gallery->email_required();
+	$email = ! $already_unlocked && $gallery->email_required();
 	if ( $terms && sunshine_gallery_terms_ask_email() && ! sunshine_get_known_visitor_email() ) {
 		$email = true;
 	}
 	return array(
-		'password' => $gallery->password_required(),
+		'password' => ! $already_unlocked && $gallery->password_required(),
 		'email'    => $email,
 		'terms'    => $terms,
 	);
@@ -1062,7 +1244,7 @@ function sunshine_yoast_hide_locked_images( $presenters ) {
 add_action( 'save_post', 'sunshine_make_cover_size_image', 10, 2 );
 function sunshine_make_cover_size_image( $post_id, $post = '' ) {
 
-	if ( 'sunshine-gallery' != get_post_type( $post_id ) || SPC()->get_option( 'theme_gallery' ) != 'cover' ) {
+	if ( 'sunshine-gallery' != get_post_type( $post_id ) || ( SPC()->get_option( 'theme_gallery' ) != 'cover' && SPC()->get_option( 'theme' ) != 'cover' ) ) {
 		return;
 	}
 
@@ -1087,14 +1269,17 @@ function sunshine_make_cover_size_image( $post_id, $post = '' ) {
 		}
 	}
 
-	// Make the new cover image and save to metadata.
-	$image_data = image_make_intermediate_size( $full_image_path, 1800, 1800, false );
+	// Make the new cover image and save to metadata. A photo that is already small enough needs no copy.
+	$is_small   = ! empty( $metadata['width'] ) && max( $metadata['width'], $metadata['height'] ) <= 1800;
+	$image_data = $is_small ? false : image_make_intermediate_size( $full_image_path, 1800, 1800, false );
 	if ( $image_data ) {
 		$metadata['sizes']['sunshine-cover'] = $image_data;
 		$metadata                            = sunshine_secure_intermediate_file_names( $metadata, $full_image_path, array( 'sunshine-cover' ) );
-	} else {
-		// No cover copy made (image smaller than 1800px or resize failed); drop any false entry older versions saved.
+	} elseif ( isset( $metadata['sizes']['sunshine-cover'] ) ) {
+		// No cover copy made; drop any false entry older versions saved.
 		unset( $metadata['sizes']['sunshine-cover'] );
+	} else {
+		return;
 	}
 	wp_update_attachment_metadata( $featured_image_id, $metadata );
 
@@ -1115,40 +1300,53 @@ function sunshine_gallery_save_post( $post_id, $post = '' ) {
 		$gallery->update_meta_value( 'password', strtoupper( sunshine_random_string( 10 ) ) );
 	}
 
-	if ( SPC()->get_option( 'theme' ) != 'cover' ) {
-		return;
-	}
-
-	// Create cover image if using Cover theme.
-	$featured_image_id = $gallery->get_featured_image_id();
-	if ( empty( $featured_image_id ) ) {
-		return;
-	}
-
-	$full_image_path = get_attached_file( $featured_image_id );
-	$metadata        = wp_get_attachment_metadata( $featured_image_id );
-
-	// Check if image already exists, don't remake if it does.
-	if ( ! empty( $metadata['sizes']['sunshine-cover']['file'] ) ) {
-		$existing_image_path = str_replace(
-			wp_basename( $full_image_path ),
-			wp_basename( $metadata['sizes']['sunshine-cover']['file'] ),
-			$full_image_path
-		);
-		if ( file_exists( $existing_image_path ) ) {
-			return;
-		}
-	}
-
-	// Make the new cover image and save to metadata.
-	$image_data = image_make_intermediate_size( $full_image_path, 1800, 1800, false );
-	if ( $image_data ) {
-		$metadata['sizes']['sunshine-cover'] = $image_data;
-		$metadata                            = sunshine_secure_intermediate_file_names( $metadata, $full_image_path, array( 'sunshine-cover' ) );
-	} else {
-		// No cover copy made (image smaller than 1800px or resize failed); drop any false entry older versions saved.
-		unset( $metadata['sizes']['sunshine-cover'] );
-	}
-	wp_update_attachment_metadata( $featured_image_id, $metadata );
-
 }
+
+/**
+ * Gallery statuses that can be picked as a parent gallery in wp-admin. WordPress only offers
+ * published ones, so a tree of draft galleries (an event and its days, kept as drafts until the
+ * photos are ready) couldn't be built on the gallery screen.
+ *
+ * @return string[]
+ */
+function sunshine_gallery_parent_statuses() {
+	return array( 'publish', 'draft', 'pending', 'private', 'future' );
+}
+
+/**
+ * Offer draft, pending, private and scheduled galleries in the Parent dropdown of Quick Edit,
+ * Bulk Edit and the classic editor's Page Attributes box.
+ *
+ * @param array $args Arguments for wp_dropdown_pages().
+ * @return array
+ */
+function sunshine_gallery_parent_dropdown_args( $args ) {
+	if ( isset( $args['post_type'] ) && 'sunshine-gallery' === $args['post_type'] ) {
+		$args['post_status'] = sunshine_gallery_parent_statuses();
+	}
+	return $args;
+}
+add_filter( 'page_attributes_dropdown_pages_args', 'sunshine_gallery_parent_dropdown_args' );
+add_filter( 'quick_edit_dropdown_pages_args', 'sunshine_gallery_parent_dropdown_args' );
+
+/**
+ * The same for the block editor's Parent field, which asks the REST API for galleries with
+ * parent_exclude set. Only that request, and only for someone who can edit galleries; any
+ * request that names its own status is left alone.
+ *
+ * @param array           $args    WP_Query arguments.
+ * @param WP_REST_Request $request The request.
+ * @return array
+ */
+function sunshine_gallery_parent_rest_query( $args, $request ) {
+	$sent = $request->get_query_params();
+	if ( empty( $sent['parent_exclude'] ) || isset( $sent['status'] ) ) {
+		return $args;
+	}
+	$type = get_post_type_object( 'sunshine-gallery' );
+	if ( $type && current_user_can( $type->cap->edit_posts ) ) {
+		$args['post_status'] = sunshine_gallery_parent_statuses();
+	}
+	return $args;
+}
+add_filter( 'rest_sunshine-gallery_query', 'sunshine_gallery_parent_rest_query', 10, 2 );

@@ -101,8 +101,14 @@ class SPC_Admin_Order {
 
 		$counts = wp_count_posts( 'sunshine-order' );
 
+		// Leave out what the All list leaves out, like the trash.
+		$all_count = array_sum( (array) $counts );
+		foreach ( get_post_stati( array( 'show_in_admin_all_list' => false ) ) as $post_status ) {
+			$all_count -= $counts->$post_status;
+		}
+
 		$class        = ( ! isset( $_GET['sunshine-order-status'] ) ) ? 'current' : '';
-		$views['all'] = '<a class="' . esc_attr( $class ) . '" href="?post_type=sunshine-order">' . __( 'All', 'sunshine-photo-cart' ) . ' <span class="count">(' . esc_html( array_sum( (array) $counts ) ) . ')</span></a>';
+		$views['all'] = '<a class="' . esc_attr( $class ) . '" href="?post_type=sunshine-order">' . __( 'All', 'sunshine-photo-cart' ) . ' <span class="count">(' . esc_html( $all_count ) . ')</span></a>';
 
 		$statuses = sunshine_get_order_statuses( 'object' );
 		foreach ( $statuses as $status ) {
@@ -858,7 +864,7 @@ class SPC_Admin_Order {
 			<?php if ( $order->get_customer_notes() ) { ?>
 				<div id="sunshine-order-notes">
 					<h3><?php esc_html_e( 'Customer Notes', 'sunshine-photo-cart' ); ?></h3>
-					<?php echo wp_kses_post( $order->get_customer_notes() ); ?>
+					<?php echo esc_html( $order->get_customer_notes() ); ?>
 				</div>
 			<?php } ?>
 
@@ -971,7 +977,7 @@ class SPC_Admin_Order {
 				<td class="sunshine-cart-item-name" data-label="<?php esc_attr_e( 'Product', 'sunshine-photo-cart' ); ?>">
 					<div class="sunshine-cart-item-name-product"><?php echo wp_kses_post( $item->get_name() ); ?></div>
 					<div class="sunshine-cart-item-product-options"><?php echo wp_kses_post( $item->get_options_formatted() ); ?></div>
-					<div class="sunshine-cart-item-comments"><?php echo wp_kses_post( $item->get_comments() ); ?></div>
+					<div class="sunshine-cart-item-comments"><?php echo esc_html( $item->get_comments() ); ?></div>
 					<div class="sunshine-cart-item-extra"><?php echo wp_kses_post( $item->get_extra() ); ?></div>
 				</td>
 				<td class="sunshine-cart-item-qty" data-label="<?php esc_attr_e( 'Qty', 'sunshine-photo-cart' ); ?>">
@@ -1271,7 +1277,7 @@ class SPC_Admin_Order {
 		if ( ! empty( $log ) ) {
 			echo '<ol>';
 			foreach ( $log as $entry ) {
-				echo '<li><span class="log-date">' . esc_html( date( get_option( 'date_format' ) . ' @ ' . get_option( 'time_format' ), strtotime( $entry->comment_date ) ) ) . '</span> <span class="log-content">' . wp_kses_post( $entry->comment_content ) . '</span></li>';
+				echo '<li><span class="log-date">' . esc_html( date( get_option( 'date_format' ) . ' @ ' . get_option( 'time_format' ), strtotime( $entry->comment_date ) ) ) . '</span> <span class="log-content">' . esc_html( wp_strip_all_tags( $entry->comment_content ) ) . '</span></li>';
 			}
 			echo '</ol>';
 		} else {
@@ -1322,12 +1328,12 @@ class SPC_Admin_Order {
 				$order->set_status( $new_order_status, '', true );
 				sunshine_order_finish_if_paid( $order, $current_order_status );
 				if ( ! empty( $_POST['order_status_change_notify'] ) && $_POST['order_status_change_notify'] == 'yes' ) {
-					do_action( 'sunshine_admin_order_status_update', $order );
-					// $order->notify( false );
-					/* translators: %s is the customer email address */
-					SPC()->notices->add_admin( 'order_status_change', sprintf( esc_html__( 'Order status notification email sent to %s', 'sunshine-photo-cart' ), $order->get_email() ), 'success' );
-					/* translators: %s is the customer email address */
-					$order->add_log( sprintf( esc_html__( 'Order status notification email sent to %s', 'sunshine-photo-cart' ), $order->get_email() ) );
+					if ( $order->notify_status() ) {
+						/* translators: %s is the customer email address */
+						SPC()->notices->add_admin( 'order_status_change', sprintf( esc_html__( 'Order status notification email sent to %s', 'sunshine-photo-cart' ), $order->get_email() ), 'success' );
+					} else {
+						SPC()->notices->add_admin( 'order_status_change', esc_html__( 'Order status notification email was not sent', 'sunshine-photo-cart' ), 'error' );
+					}
 				}
 			}
 		}
@@ -1367,7 +1373,10 @@ class SPC_Admin_Order {
 	function resend_order_email( $order_id ) {
 
 		$order = new SPC_Order( $order_id );
-		$order->notify( false );
+		if ( ! $order->notify( false ) ) {
+			SPC()->notices->add_admin( 'resend_order_email', esc_html__( 'Order email was not sent', 'sunshine-photo-cart' ), 'error' );
+			return;
+		}
 		SPC()->notices->add_admin( 'resend_order_email', esc_html__( 'Order email successfully resent', 'sunshine-photo-cart' ), 'success' );
 		/* translators: %s is the order name */
 		$order->add_log( sprintf( esc_html__( 'Order email resent to customer for %s', 'sunshine-photo-cart' ), $order->get_name() ) );

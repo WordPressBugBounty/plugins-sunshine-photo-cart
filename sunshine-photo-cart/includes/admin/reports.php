@@ -1,4 +1,33 @@
 <?php
+/**
+ * The side menu on Sunshine admin screens with sections, like Reports and Customers. Each item
+ * gets an icon from its key: #sunshine-page--nav--<key> in admin.css.
+ *
+ * @param array  $items   Key => label.
+ * @param string $current Key of the section showing.
+ * @param string $param   Address parameter that picks the section.
+ * @param array  $remove  Address parameters to drop when switching sections.
+ */
+function sunshine_admin_page_nav( $items, $current, $param, $remove = array() ) {
+	if ( count( $items ) < 2 ) {
+		return;
+	}
+	?>
+	<nav id="sunshine-page--nav">
+		<ul>
+		<?php foreach ( $items as $key => $label ) { ?>
+			<?php
+			$url = add_query_arg( $_GET );
+			$url = add_query_arg( $param, $key, $url );
+			$url = remove_query_arg( $remove, $url );
+			?>
+			<li id="sunshine-page--nav--<?php echo esc_attr( $key ); ?>" <?php echo ( $key === $current ) ? ' class="sunshine-page--nav--active"' : ''; ?>><a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $label ); ?></a></li>
+		<?php } ?>
+		</ul>
+	</nav>
+	<?php
+}
+
 function sunshine_reports_page() {
 	global $wpdb;
 
@@ -21,6 +50,10 @@ function sunshine_reports_page() {
 		'profits'   => __( 'Profits', 'sunshine-photo-cart' ),
 		'tax'       => __( 'Tax', 'sunshine-photo-cart' ),
 	);
+	if ( SPC()->promos_hidden() && ! is_sunshine_addon_active( 'analytics' ) ) {
+		// Without the add-on these only show a promo for it.
+		unset( $available_reports['products'], $available_reports['galleries'], $available_reports['images'], $available_reports['customers'], $available_reports['profits'] );
+	}
 	$available_reports = apply_filters( 'sunshine_reports', $available_reports );
 
 	$report = 'orders';
@@ -114,20 +147,7 @@ function sunshine_reports_page() {
 
 		<div id="sunshine-page--main">
 
-			<?php if ( count( $available_reports ) > 1 ) { ?>
-				<nav id="sunshine-page--nav">
-					<ul>
-					<?php foreach ( $available_reports as $key => $label ) { ?>
-						<?php
-						$url = add_query_arg( $_GET );
-						$url = add_query_arg( 'report', $key, $url );
-						$url = remove_query_arg( 'refresh', $url );
-						?>
-						<li id="sunshine-page--nav--<?php echo esc_attr( $key ); ?>" <?php echo ( $key === $report ) ? ' class="sunshine-page--nav--active"' : ''; ?>><a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $label ); ?></a></li>
-					<?php } ?>
-					</ul>
-				</nav>
-			<?php } ?>
+			<?php sunshine_admin_page_nav( $available_reports, $report, 'report', array( 'refresh' ) ); ?>
 
 			<div id="sunshine-page--content">
 				<?php do_action( 'sunshine_report_' . $report, $current_duration, $current_after, $current_before ); ?>
@@ -261,7 +281,7 @@ function sunshine_report_orders_display( $current_duration, $current_after, $cur
 	}
 	?>
 
-	<?php if ( ! SPC()->is_pro() && $data['paid_total'] > 250 ) { ?>
+	<?php if ( ! SPC()->is_pro() && ! SPC()->promos_hidden() && $data['paid_total'] > 250 ) { ?>
 		<div id="celebrate">
 			<h2>Good job money maker!</h2>
 			<p>You have received enough sales in this period to pay for Sunshine Photo Cart Pro!</p>
@@ -276,7 +296,7 @@ function sunshine_report_orders_display( $current_duration, $current_after, $cur
 			<p><?php echo wp_kses_post( sunshine_price( $data['paid_total'], true ) ); ?></p>
 		</div>
 		<div clas="sunshine-report--stat">
-			<h3><?php esc_html_e( 'Completed Orders', 'sunshine-photo-cart' ); ?></h3>
+			<h3><?php esc_html_e( 'Paid Orders', 'sunshine-photo-cart' ); ?></h3>
 			<p><?php echo esc_html( $data['paid_count'] ); ?></p>
 		</div>
 		<div clas="sunshine-report--stat">
@@ -420,7 +440,7 @@ function sunshine_report_tax_display( $current_duration, $current_after, $curren
 			<p><?php echo wp_kses_post( sunshine_price( $data['tax'], true ) ); ?></p>
 		</div>
 		<div clas="sunshine-report--stat">
-			<h3><?php esc_html_e( 'Completed Orders', 'sunshine-photo-cart' ); ?></h3>
+			<h3><?php esc_html_e( 'Paid Orders', 'sunshine-photo-cart' ); ?></h3>
 			<p><?php echo esc_html( $data['order_count'] ); ?></p>
 		</div>
 	</div>

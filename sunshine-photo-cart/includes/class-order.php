@@ -156,6 +156,15 @@ class SPC_Order extends Sunshine_Data {
 		return sunshine_order_is_paid( $this->get_status() );
 	}
 
+	/**
+	 * Does this order count as a sale: paid, or refunded with some money kept.
+	 *
+	 * @return bool
+	 */
+	public function counts_in_sales() {
+		return sunshine_order_counts_in_sales( $this->get_status(), $this->get_total_minus_refunds() );
+	}
+
 	public function get_order_key() {
 		return $this->get_meta_value( 'order_key' );
 	}
@@ -1042,8 +1051,34 @@ class SPC_Order extends Sunshine_Data {
 		return max( $profit, 0 );
 	}
 
+	/**
+	 * Send the receipt emails.
+	 *
+	 * @param bool $admin Send the admin's too.
+	 * @return bool Whether the customer's went out.
+	 */
 	public function notify( $admin = true ) {
 		do_action( 'sunshine_order_notify', $this, $admin );
+		$email = SPC()->emails->get_email_by_id( 'customer-receipt' );
+		return $email && $this->get_email() && $email->was_sent();
+	}
+
+	/**
+	 * Email the customer this order's status, and note on the order whether it went out.
+	 *
+	 * @return bool Whether it went out.
+	 */
+	public function notify_status() {
+		do_action( 'sunshine_admin_order_status_update', $this );
+		$email = SPC()->emails->get_email_by_id( 'order-status' );
+		$sent  = $email && $this->get_email() && $email->was_sent();
+		if ( $sent ) {
+			/* translators: %s is the customer email address */
+			$this->add_log( sprintf( __( 'Order status notification email sent to %s', 'sunshine-photo-cart' ), $this->get_email() ) );
+		} else {
+			$this->add_log( __( 'Order status notification email was not sent', 'sunshine-photo-cart' ) );
+		}
+		return $sent;
 	}
 
 	public function create() {

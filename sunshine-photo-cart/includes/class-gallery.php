@@ -46,7 +46,7 @@ class SPC_Gallery extends Sunshine_Data {
 
 	// $allow_children: a purchase of the whole gallery (not one photo) is fine when the photos are all in sub-galleries.
 	// Only direct sub-galleries count, the same ones a whole-gallery download includes.
-	public function can_purchase( $ignore_email_gate = false, $allow_children = false ) {
+	public function can_purchase( $already_unlocked = false, $allow_children = false ) {
 		$has_images = $this->has_images();
 		if ( ! $has_images && $allow_children && $this->has_children_galleries() ) {
 			foreach ( $this->get_children_galleries() as $child_gallery ) {
@@ -56,7 +56,7 @@ class SPC_Gallery extends Sunshine_Data {
 				}
 			}
 		}
-		if ( $this->products_disabled() || $this->is_expired() || SPC()->get_option( 'proofing' ) || ! $has_images || ! $this->can_access( false, $ignore_email_gate ) ) {
+		if ( $this->products_disabled() || $this->is_expired() || SPC()->get_option( 'proofing' ) || ! $has_images || ! $this->can_access( false, $already_unlocked ) ) {
 			return false;
 		}
 		return true;
@@ -84,18 +84,18 @@ class SPC_Gallery extends Sunshine_Data {
 	}
 
 	// Just because they can view it does not mean they can access or see the images in it.
-	public function can_access( $parent = false, $ignore_email_gate = false ) {
+	public function can_access( $parent = false, $already_unlocked = false ) {
 
 		if ( $this->get_data_value( 'post_status' ) != 'publish' ) {
 			return false;
 		}
 
-		if ( ! $this->is_unlocked( $parent, $ignore_email_gate ) ) {
+		if ( ! $this->is_unlocked( $parent, $already_unlocked ) ) {
 			return false;
 		}
 
 		// A sub-gallery is only as open as every gallery above it.
-		if ( $this->get_locked_ancestor( $ignore_email_gate ) ) {
+		if ( $this->get_locked_ancestor( $already_unlocked ) ) {
 			return false;
 		}
 
@@ -104,17 +104,20 @@ class SPC_Gallery extends Sunshine_Data {
 	}
 
 	// This gallery's own access settings, without looking at the galleries above it.
-	public function is_unlocked( $parent = false, $ignore_email_gate = false ) {
+	// $ignore_expiration: leave out the expiration date, for a sub-gallery reopened with its own link.
+	public function is_unlocked( $parent = false, $already_unlocked = false, $ignore_expiration = false ) {
 
 		if ( ! $this->can_view( $parent ) ) {
 			return false;
 		}
 
-		if ( $this->password_required( $parent ) ) {
+		// $already_unlocked: the visitor got past this gallery's password or email prompt before, for example
+		// to favorite a photo in it. Both are remembered only in the browser, so a new login would ask again.
+		if ( ! $already_unlocked && $this->password_required( $parent ) ) {
 			return false;
 		}
 
-		if ( ! $ignore_email_gate && $this->email_required() ) {
+		if ( ! $already_unlocked && $this->email_required() ) {
 			return false;
 		}
 
@@ -122,7 +125,7 @@ class SPC_Gallery extends Sunshine_Data {
 			return false;
 		}
 
-		if ( $this->is_expired() ) {
+		if ( ! $ignore_expiration && $this->is_expired() ) {
 			return false;
 		}
 
@@ -135,11 +138,16 @@ class SPC_Gallery extends Sunshine_Data {
 	}
 
 	// The nearest gallery above this one that the current visitor has not unlocked, or false.
-	public function get_locked_ancestor( $ignore_email_gate = false ) {
+	public function get_locked_ancestor( $already_unlocked = false ) {
 		$ancestors = get_ancestors( $this->get_id(), 'sunshine-gallery', 'post_type' );
 		foreach ( $ancestors as $ancestor_id ) {
 			$ancestor = sunshine_get_gallery( $ancestor_id );
-			if ( $ancestor && $ancestor->get_id() && ! $ancestor->is_unlocked( false, $ignore_email_gate ) ) {
+			if ( $ancestor && $ancestor->get_id() && ! $ancestor->is_unlocked( false, $already_unlocked ) ) {
+				// A reopen link for this gallery gets the visitor past galleries above it that expired.
+				// Their other rules, like a password or private access, still apply.
+				if ( $this->get_reopen_end_date() && $ancestor->is_unlocked( false, $already_unlocked, true ) ) {
+					continue;
+				}
 				return $ancestor;
 			}
 		}
@@ -509,7 +517,8 @@ class SPC_Gallery extends Sunshine_Data {
 
 	public function delete_image( $image_id ) {
 		$image_ids = $this->get_image_ids();
-		if ( ! in_array( $image_id, $image_ids ) ) {
+		// A delete the host stopped partway can leave the photo's record behind, already off the list.
+		if ( ! in_array( $image_id, $image_ids ) && (int) wp_get_post_parent_id( $image_id ) !== (int) $this->get_id() ) {
 			return false;
 		}
 		// Deleting the photo takes it off its own gallery's list (sunshine_remove_deleted_image_from_gallery()).
@@ -604,12 +613,254 @@ class SPC_Gallery extends Sunshine_Data {
 			return false;
 		}
 
-		$end_date = $this->get_expiration_date();
-		if ( $end_date && $end_date < current_time( 'timestamp' ) ) {
+		if ( ! $this->has_expiration_passed() ) {
+			return false;
+		}
+
+		// A reopen link the visitor opened lets them back in until the link ends.
+		if ( $this->get_reopen_end_date() ) {
+			return false;
+		}
+
+		return true;
+
+	}
+
+	/**
+	 * Is this gallery closed to the current visitor because it, or a gallery above it, expired.
+	 * A sub-gallery usually has no date of its own and closes with the gallery above it. A reopen
+	 * link for this gallery or one above it lets the visitor in.
+	 *
+	 * @return bool
+	 */
+	public function is_expired_with_parents() {
+		if ( $this->is_expired() ) {
 			return true;
 		}
+		if ( $this->get_reopen_end_date() ) {
+			return false;
+		}
+		foreach ( get_ancestors( $this->get_id(), 'sunshine-gallery', 'post_type' ) as $ancestor_id ) {
+			$ancestor = sunshine_get_gallery( $ancestor_id );
+			if ( $ancestor && $ancestor->get_id() && $ancestor->is_expired() ) {
+				return true;
+			}
+		}
 		return false;
+	}
 
+	/**
+	 * Has the expiration date gone by, for everyone. Unlike is_expired(), this ignores who is
+	 * looking, so admin screens can tell a closed gallery from an open one.
+	 *
+	 * @return bool
+	 */
+	public function has_expiration_passed() {
+		$end_date = $this->get_expiration_date();
+		return ( $end_date && $end_date < current_time( 'timestamp' ) );
+	}
+
+	/**
+	 * Reopen links that haven't ended yet. Each one lets whoever opens it back into this
+	 * expired gallery, and the galleries inside it, until its end time.
+	 *
+	 * @return array List of links, each with 'token', 'email', 'user_id', 'end' (Unix time),
+	 *               'created' (Unix time) and 'created_by' (user ID).
+	 */
+	public function get_reopen_links() {
+		$links = get_post_meta( $this->get_id(), 'reopen_links', true );
+		if ( empty( $links ) || ! is_array( $links ) ) {
+			return array();
+		}
+		$now = time();
+		return array_values(
+			array_filter(
+				$links,
+				function ( $link ) use ( $now ) {
+					return is_array( $link ) && ! empty( $link['token'] ) && ! empty( $link['end'] ) && (int) $link['end'] > $now;
+				}
+			)
+		);
+	}
+
+	/**
+	 * The reopen link with this token, if it hasn't ended or been cancelled.
+	 *
+	 * @param string $token Token from the link.
+	 * @return array|false
+	 */
+	public function get_reopen_link( $token ) {
+		if ( ! is_string( $token ) || '' === $token ) {
+			return false;
+		}
+		foreach ( $this->get_reopen_links() as $link ) {
+			if ( hash_equals( (string) $link['token'], $token ) ) {
+				return $link;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Make a new reopen link. Links that already ended are cleared out at the same time.
+	 *
+	 * @param int    $days    How many days the link works.
+	 * @param string $email   Who it's for, when known.
+	 * @param int    $user_id The customer it's for, when known.
+	 * @return array The new link.
+	 */
+	public function add_reopen_link( $days, $email = '', $user_id = 0 ) {
+		$now  = time();
+		$link = array(
+			'token'      => wp_generate_password( 32, false ),
+			'email'      => is_email( $email ) ? $email : '',
+			'user_id'    => absint( $user_id ),
+			'end'        => $now + absint( $days ) * DAY_IN_SECONDS,
+			'created'    => $now,
+			'created_by' => get_current_user_id(),
+		);
+		$links   = $this->get_reopen_links();
+		$links[] = $link;
+		update_post_meta( $this->get_id(), 'reopen_links', $links );
+		return $link;
+	}
+
+	/**
+	 * Cancel a reopen link, so it stops working right away, even for people who already opened it.
+	 *
+	 * @param string $token Token of the link to cancel.
+	 * @return bool True when a link was cancelled.
+	 */
+	public function cancel_reopen_link( $token ) {
+		$links = $this->get_reopen_links();
+		foreach ( $links as $key => $link ) {
+			if ( hash_equals( (string) $link['token'], (string) $token ) ) {
+				unset( $links[ $key ] );
+				update_post_meta( $this->get_id(), 'reopen_links', array_values( $links ) );
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Reopen this expired gallery for someone: make a reopen link and, when an email address is
+	 * given, email it with the Gallery Reopened email. The gallery screen and Connect both use this.
+	 *
+	 * @param int         $days  How many days the link works, 1 to 365.
+	 * @param string|null $email Email the link here. Null makes the link without emailing it.
+	 * @return array|WP_Error 'link' (from add_reopen_link()), 'url', and 'emailed': 'sent',
+	 *                        'off' (the email is turned off), 'failed', or '' when not emailed.
+	 */
+	public function reopen( $days, $email = null ) {
+		if ( ! $this->has_expiration_passed() ) {
+			foreach ( get_ancestors( $this->get_id(), 'sunshine-gallery', 'post_type' ) as $ancestor_id ) {
+				$ancestor = sunshine_get_gallery( $ancestor_id );
+				if ( $ancestor && $ancestor->has_expiration_passed() ) {
+					return new WP_Error( 'sunshine_gallery_parent_expired', __( 'This gallery is closed because a gallery above it expired. Reopen that gallery instead.', 'sunshine-photo-cart' ) );
+				}
+			}
+			return new WP_Error( 'sunshine_gallery_not_expired', __( 'This gallery has not expired, so everyone can already see it.', 'sunshine-photo-cart' ) );
+		}
+		$days = absint( $days );
+		if ( $days < 1 || $days > 365 ) {
+			return new WP_Error( 'sunshine_reopen_invalid_days', __( 'Pick how long the link works, from 1 to 365 days.', 'sunshine-photo-cart' ) );
+		}
+
+		// Who it's for is saved when it's emailed, and the customer too when the address belongs to one.
+		$user_id = 0;
+		if ( null !== $email ) {
+			$email = sanitize_email( $email );
+			if ( ! is_email( $email ) ) {
+				return new WP_Error( 'sunshine_reopen_invalid_email', __( 'Please enter a valid email address.', 'sunshine-photo-cart' ) );
+			}
+			$user = get_user_by( 'email', $email );
+			if ( $user ) {
+				$user_id = $user->ID;
+			}
+		}
+
+		$link    = $this->add_reopen_link( $days, (string) $email, $user_id );
+		$emailed = '';
+		if ( null !== $email ) {
+			$email_class = SPC()->emails->get_email_by_id( 'gallery-reopened' );
+			if ( ! $email_class || ! $email_class->is_active() ) {
+				$emailed = 'off';
+			} else {
+				$emailed = $email_class->trigger( $this, $link, $email ) ? 'sent' : 'failed';
+			}
+		}
+
+		return array(
+			'link'    => $link,
+			'url'     => $this->get_reopen_url( $link ),
+			'emailed' => $emailed,
+		);
+	}
+
+	/**
+	 * The address that opens this gallery with a reopen link.
+	 *
+	 * @param array $link A link from get_reopen_links().
+	 * @return string
+	 */
+	public function get_reopen_url( $link ) {
+		return add_query_arg( 'sunshine_reopen', rawurlencode( $link['token'] ), $this->get_permalink() );
+	}
+
+	/**
+	 * When the current visitor's reopen link for this gallery, or a gallery above it, ends.
+	 * Only visitors who opened a reopen link have one; cron, emails and admin screens never do.
+	 *
+	 * @return int|false Unix time the link ends, or false.
+	 */
+	public function get_reopen_end_date() {
+		$reopened    = $this->get_visitor_reopened_galleries();
+		$gallery_ids = $reopened ? array_merge( array( $this->get_id() ), get_ancestors( $this->get_id(), 'sunshine-gallery', 'post_type' ) ) : array();
+		foreach ( $gallery_ids as $gallery_id ) {
+			if ( empty( $reopened[ $gallery_id ] ) ) {
+				continue;
+			}
+			$gallery = ( (int) $gallery_id === (int) $this->get_id() ) ? $this : sunshine_get_gallery( $gallery_id );
+			$link    = $gallery ? $gallery->get_reopen_link( (string) $reopened[ $gallery_id ] ) : false;
+			if ( $link ) {
+				return (int) $link['end'];
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Did the current visitor open a working reopen link for a gallery inside this one. Then this
+	 * gallery's expiration doesn't stand in their way on the way to it, though its own page stays
+	 * expired and its other rules, like a password or terms, still apply.
+	 *
+	 * @return bool
+	 */
+	public function has_reopened_sub_gallery() {
+		foreach ( $this->get_visitor_reopened_galleries() as $gallery_id => $token ) {
+			if ( (int) $gallery_id === (int) $this->get_id() || ! in_array( (int) $this->get_id(), array_map( 'intval', get_ancestors( $gallery_id, 'sunshine-gallery', 'post_type' ) ), true ) ) {
+				continue;
+			}
+			$gallery = sunshine_get_gallery( $gallery_id );
+			if ( $gallery && $gallery->get_reopen_link( (string) $token ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The galleries the current visitor opened reopen links for, from their session.
+	 *
+	 * @return array Token keyed by gallery ID. Empty with no session, like in cron and emails.
+	 */
+	protected function get_visitor_reopened_galleries() {
+		if ( empty( SPC()->session ) ) {
+			return array();
+		}
+		$reopened = SPC()->session->get( 'reopened_galleries' );
+		return is_array( $reopened ) ? $reopened : array();
 	}
 
 	public function allow_comments() {
@@ -655,6 +906,10 @@ class SPC_Gallery extends Sunshine_Data {
 			return false;
 		}
 		if ( $this->get_access_type() == 'email' ) {
+			// Someone who gave their email at another gallery, or is logged in, isn't asked again.
+			if ( sunshine_get_known_visitor_email() ) {
+				return false;
+			}
 			$gallery_emails = SPC()->session->get( 'gallery_emails' );
 			if ( ! is_array( $gallery_emails ) ) {
 				return true;
@@ -743,16 +998,77 @@ class SPC_Gallery extends Sunshine_Data {
 		return $this->get_meta_value( 'emails' );
 	}
 
+	/**
+	 * Add an email to the gallery's list, lowercase, once per person.
+	 *
+	 * @param string $email Email address.
+	 * @return bool True when it was added, false when it's not an email or is already on the list.
+	 */
 	public function add_email( $email ) {
-		if ( ! is_email( $email ) ) {
-			return;
+		$email = sunshine_normalize_email( $email );
+		if ( ! $email ) {
+			return false;
 		}
 		$emails = $this->get_emails();
 		if ( empty( $emails ) || ! is_array( $emails ) ) {
 			$emails = array();
 		}
+		if ( in_array( $email, array_map( 'sunshine_normalize_email', $emails ), true ) ) {
+			return false;
+		}
 		$emails[] = $email;
 		$this->update_meta_value( 'emails', $emails );
+		return true;
+	}
+
+	/**
+	 * Everyone tied to this gallery: customers assigned to it (or to the gallery above it that
+	 * sets who can see it), people who gave their email to get in, and signed-in customers who
+	 * viewed it. Views are recorded by the Automated Emails add-on, so they're only there for the
+	 * time it was active.
+	 *
+	 * @return array Keyed by lowercase email address. Each has 'user_id' (0 when the person
+	 *               only gave an email) and 'sources': any of 'assigned', 'email' and 'viewed'.
+	 */
+	public function get_people() {
+		$people = array();
+		$add    = function ( $email_address, $user_id, $source ) use ( &$people ) {
+			$email_address = strtolower( trim( (string) $email_address ) );
+			if ( '' === $email_address ) {
+				return;
+			}
+			if ( ! isset( $people[ $email_address ] ) ) {
+				$people[ $email_address ] = array(
+					'user_id' => 0,
+					'sources' => array(),
+				);
+			}
+			if ( $user_id ) {
+				$people[ $email_address ]['user_id'] = (int) $user_id;
+			}
+			if ( ! in_array( $source, $people[ $email_address ]['sources'], true ) ) {
+				$people[ $email_address ]['sources'][] = $source;
+			}
+		};
+
+		$sources = array(
+			'assigned' => $this->get_private_users( true ),
+			'viewed'   => $this->get_meta_value( 'user_views' ),
+		);
+		foreach ( $sources as $source => $user_ids ) {
+			foreach ( array_unique( array_filter( array_map( 'absint', (array) $user_ids ) ) ) as $user_id ) {
+				$user = get_user_by( 'id', $user_id );
+				if ( $user ) {
+					$add( $user->user_email, $user->ID, $source );
+				}
+			}
+		}
+
+		foreach ( (array) $this->get_emails() as $email_address ) {
+			$add( $email_address, 0, 'email' );
+		}
+
+		return $people;
 	}
 
 	public function allow_favorites() {

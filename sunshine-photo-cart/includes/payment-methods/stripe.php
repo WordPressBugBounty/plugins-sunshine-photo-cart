@@ -479,10 +479,16 @@ class SPC_Payment_Method_Stripe extends SPC_Payment_Method {
 		}
 
 		$order = sunshine_get_order( $order_id );
+		// Only a Stripe order still waiting for payment can be failed from the browser.
+		if ( ! $order || ! $order->exists() || 'pending' !== $order->get_status() || $this->id !== $order->get_payment_method() ) {
+			return;
+		}
 
 		if ( ! empty( $result['error'] ) ) {
 			SPC()->log( 'Stripe payment error: ' . print_r( $result['error'], true ) );
-			$order->add_log( 'Stripe payment error: ' . $result['error']['message'] );
+			// The message comes from the browser, so it is saved as plain text only.
+			$message = isset( $result['error']['message'] ) && is_string( $result['error']['message'] ) ? sanitize_text_field( $result['error']['message'] ) : '';
+			$order->add_log( 'Stripe payment error: ' . $message );
 			// A JS error can be transient (e.g. a failed first attempt before a successful retry on
 			// the same intent). Never fail an order the webhook has already marked paid.
 			if ( ! $order->is_paid() ) {
@@ -2096,6 +2102,19 @@ class SPC_Payment_Method_Stripe extends SPC_Payment_Method {
 		}
 
 		$payment_intent_id = $this->get_payment_intent_id();
+
+		// Every tab of a visit shares one Stripe payment. A cart that was changed and changed back in
+		// another tab can leave that payment at the other amount, so stop before the card is charged.
+		// The page reloads, which sets the payment to the right amount.
+		if ( ! empty( $payment_intent_id ) && $order->get_total() > 0 && 'hosted' !== $this->get_option( 'checkout_mode' ) ) {
+			$this->setup();
+			$intent = $this->make_stripe_request( "payment_intents/$payment_intent_id" );
+			if ( ! is_wp_error( $intent ) && isset( $intent['amount'] ) && empty( $intent['amount_received'] ) && intval( $intent['amount'] ) !== intval( $this->convert_amount_to_stripe( $order->get_total() ) ) ) {
+				SPC()->log( 'Blocked order init: Stripe payment ' . $payment_intent_id . ' is for ' . $intent['amount'] . ' but order ' . $order->get_id() . ' is ' . $order->get_total() );
+				SPC()->cart->add_error( __( 'Your cart was changed in another tab, so you were not charged. Please review your order and try again.', 'sunshine-photo-cart' ) );
+				wp_send_json_error();
+			}
+		}
 
 		if ( ! empty( $payment_intent_id ) ) {
 			SPC()->log( 'init_order: Updating order meta with Stripe payment intent ID: ' . $payment_intent_id );
@@ -3965,10 +3984,7 @@ class SPC_Payment_Method_Stripe extends SPC_Payment_Method {
 		/* translators: %s is the refund amount formatted as price */
 		SPC()->notices->add_admin( 'stripe_refund_success_' . $payment_intent_id, sprintf( __( 'Refund has been processed for %s', 'sunshine-photo-cart' ), sunshine_price( $refund_amount, false, $order->get_currency() ) ) );
 
-		if ( ! empty( $_POST['stripe_refund_notify'] ) ) {
-			$order->notify( false );
-			SPC()->notices->add_admin( 'stripe_refund_notify_' . $payment_intent_id, __( 'Customer sent email about refund', 'sunshine-photo-cart' ) );
-		}
+		$this->maybe_notify_refund( $order );
 
 	}
 

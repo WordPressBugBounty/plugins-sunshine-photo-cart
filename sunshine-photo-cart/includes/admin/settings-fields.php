@@ -204,7 +204,7 @@ function sunshine_get_settings_fields() {
 		'name'        => __( 'Hide promos', 'sunshine-photo-cart' ),
 		'id'          => 'promos_hide',
 		'type'        => 'checkbox',
-		'description' => __( 'Disable promos throughout Sunshine Photo Cart', 'sunshine-photo-cart' ),
+		'description' => __( 'Disable promos throughout Sunshine Photo Cart. Needs an active Basic, Plus or Pro plan.', 'sunshine-photo-cart' ),
 	);
 
 	$general_fields = apply_filters( 'sunshine_options_general', $general_fields );
@@ -428,6 +428,20 @@ function sunshine_get_settings_fields() {
 		'type'          => 'checkbox',
 		'description'   => __( 'When enabled, intermediate image sizes (thumbnails and large) and watermarks will be generated in the background after upload, allowing faster initial uploads. Images may not be immediately available in all sizes until processing completes.', 'sunshine-photo-cart' ),
 		'documentation' => 'https://www.sunshinephotocart.com/docs/delayed-image-processing/',
+	);
+	$galleries_fields['1351'] = array(
+		'name'        => __( 'Processing Image', 'sunshine-photo-cart' ),
+		'id'          => 'processing_placeholder',
+		'type'        => 'image',
+		'description' => __( 'Shown in place of photos that are still being processed. Leave empty to use the default.', 'sunshine-photo-cart' ),
+		'conditions'  => array(
+			array(
+				'compare' => '==',
+				'value'   => '1',
+				'field'   => 'delay_image_processing',
+				'action'  => 'show',
+			),
+		),
 	);
 	/*
 	Can't get it to work with regenerate, so no go yet
@@ -1629,6 +1643,7 @@ function sunshine_get_settings_fields() {
 		'icon'   => SUNSHINE_PHOTO_CART_PATH . 'assets/images/icons/email.svg',
 	);
 
+	// These three are promos: each add-on takes its own out and adds its settings.
 	$integration_fields          = array();
 	$integration_fields['10000'] = array(
 		'name'        => 'Light Blue',
@@ -1648,16 +1663,19 @@ function sunshine_get_settings_fields() {
 		'description' => 'Send any collected email addresses and order data to your Campaign Monitor account <a href="https://www.sunshinephotocart.com/addon/campaign-monitor/?utm" target="_blank">Learn more</a>',
 		'class'       => 'promo--campaign-monitor',
 	);
+	if ( SPC()->promos_hidden() ) {
+		$integration_fields = array();
+	}
 
 	$integration_fields = apply_filters( 'sunshine_options_integrations', $integration_fields );
 	if ( ! empty( $integration_fields ) ) {
 		ksort( $integration_fields );
+		$settings[] = array(
+			'id'     => 'integrations',
+			'title'  => __( 'Integrations', 'sunshine-photo-cart' ),
+			'fields' => $integration_fields,
+		);
 	}
-	$settings[] = array(
-		'id'     => 'integrations',
-		'title'  => __( 'Integrations', 'sunshine-photo-cart' ),
-		'fields' => $integration_fields,
-	);
 
 	/* PRINT LABS */
 

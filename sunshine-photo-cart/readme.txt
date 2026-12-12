@@ -6,7 +6,7 @@ Tags: client photo gallery, photo proofing, client proofing, sell photos, client
 Requires at least: 5.9
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 3.8.3
+Stable tag: 3.8.4
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,9 +14,9 @@ Client photo galleries and photo proofing for photographers. Sell prints and dig
 
 == Description ==
 
-[Sunshine Photo Cart](https://www.sunshinephotocart.com/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) is the #1 WordPress plugin for creating **client photo galleries** and **photo proofing** galleries that help photographers sell more photos and grow their business. Join thousands of professional photographers who trust Sunshine to deliver proof galleries, sell prints and digital downloads, and manage client orders—all from their own WordPress website with no monthly fees or commissions. With **100+ 5-star ratings** and proven results, Sunshine Photo Cart is the trusted choice for photographers worldwide. 🎯
+[Sunshine Photo Cart](https://www.sunshinephotocart.com/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) is the #1 WordPress plugin for creating **client photo galleries** and **photo proofing** galleries that help photographers sell more photos and grow their business. Join thousands of professional photographers who trust Sunshine to deliver proof galleries, sell prints and digital downloads, and manage client orders—all from their own WordPress website with no monthly fees or commissions. With **100+ 5-star ratings** and proven results, Sunshine Photo Cart is the trusted choice for photographers worldwide.
 
-https://www.youtube.com/watch?v=wNGcKgWCigI
+https://www.youtube.com/watch?v=NnJ_0aV2FJQ
 
 > "I would say my sales went up at least 300% since installing Sunshine Photo Cart."
 > - Edward Amos
@@ -40,19 +40,19 @@ https://www.youtube.com/watch?v=wNGcKgWCigI
 
 Whether you're a wedding photographer, portrait photographer, school/sports photographer, or fine art photographer, Sunshine Photo Cart gives you everything you need to create beautiful **client photo galleries** and streamline your **photo proofing** workflow.
 
-**✨ Deliver proof galleries that convert** - Share password-protected galleries with expiration dates that create urgency and encourage clients to purchase before time runs out. Your clients can easily browse, select favorites, and share with family and friends to increase your sales.
+**Deliver proof galleries that convert** - Share password-protected galleries with expiration dates that create urgency and encourage clients to purchase before time runs out. Your clients can easily browse, select favorites, and share with family and friends to increase your sales.
 
-**💰 Sell photos with zero commissions** - Keep 100% of your profits. Unlike other platforms that take 15-30% of every sale, Sunshine Photo Cart charges no commissions, no monthly fees, and no hidden costs. You own your client galleries and your revenue.
+**Sell photos with zero commissions** - Keep 100% of your profits. Unlike other platforms that take 15-30% of every sale, Sunshine Photo Cart charges no commissions, no monthly fees, and no hidden costs. You own your client galleries and your revenue.
 
-**🚀 Set up in minutes, not hours** - Create your first client photo gallery in under 5 minutes. Upload images via FTP or drag-and-drop, set your products and pricing, and start sharing galleries with clients immediately.
+**Set up in minutes, not hours** - Create your first client photo gallery in under 5 minutes. Upload images via FTP or drag-and-drop, set your products and pricing, and start sharing galleries with clients immediately.
 
-**🔒 Professional security built-in** - Protect your images with automatic watermarking, password protection, and private gallery access. Your photos stay secure while clients enjoy a seamless viewing experience.
+**Professional security built-in** - Protect your images with automatic watermarking, password protection, and private gallery access. Your photos stay secure while clients enjoy a seamless viewing experience.
 
-**📱 Works beautifully on any device** - Your clients can browse galleries, select favorites, and purchase photos from their phone, tablet, or computer. Responsive design means your client photo galleries look perfect everywhere.
+**Works beautifully on any device** - Your clients can browse galleries, select favorites, and purchase photos from their phone, tablet, or computer. Responsive design means your client photo galleries look perfect everywhere.
 
-**🌍 Sell to clients worldwide** - Support for all currencies and translations in German, French, Spanish, Dutch, Finnish, Portuguese, British English, Norwegian, and more. [Learn more about translations](https://www.sunshinephotocart.com/docs/translations/)
+**Sell to clients worldwide** - Support for all currencies and translations in German, French, Spanish, Dutch, Finnish, Portuguese, British English, Norwegian, and more. [Learn more about translations](https://www.sunshinephotocart.com/docs/translations/)
 
-**🎨 Works with any WordPress theme** - Sunshine Photo Cart seamlessly integrates with all WordPress themes and popular page builders. Your client photo galleries automatically match your website's design, or choose from our custom design layouts for a dedicated gallery experience.
+**Works with any WordPress theme** - Sunshine Photo Cart seamlessly integrates with all WordPress themes and popular page builders. Your client photo galleries automatically match your website's design, or choose one of the built-in gallery designs for a dedicated gallery look.
 
 ## What You Get with Your Free Client Photo Gallery Plugin
 
@@ -85,7 +85,7 @@ This free version is fully functional and includes everything you need to start 
 
 ### Design & Integration
 
-* **Theme integration** - Automatically integrates with your WordPress theme or choose from our beautiful design layouts
+* **Theme integration** - Automatically integrates with your WordPress theme or choose one of the built-in gallery designs
 * **FTP upload support** - Upload hundreds of images quickly via FTP or use the convenient browser upload
 * **Mobile-responsive** - Your client photo galleries look perfect on phones, tablets, and desktops
 
@@ -93,39 +93,41 @@ This free version is fully functional and includes everything you need to start 
 
 ## Take Your Client Photo Galleries to the Next Level
 
-The free core plugin offers everything you need to get started, but you can unlock even more powerful features with our add-ons. [View all pricing plans](https://www.sunshinephotocart.com/pricing/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme)
+The free core plugin offers everything you need to get started, but you can unlock even more features with add-ons. [View all pricing plans](https://www.sunshinephotocart.com/pricing/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme)
 
 ### Essential Add-ons for Photo Sales
 
-* [Digital Downloads](https://www.sunshinephotocart.com/addon/digital-downloads/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) 📥 - Sell digital files at any size with instant, secure download access for your clients
-* [Discount Codes](https://www.sunshinephotocart.com/addon/discounts/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) 🎟️ - Boost sales with flexible discount codes that encourage larger purchases
-* [Lightbox](https://www.sunshinephotocart.com/addon/lightbox/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) 🖼️ - Deliver a premium browsing experience with beautiful lightboxes and slideshows for your client photo galleries
-* [Price Levels](https://www.sunshinephotocart.com/addon/price-levels/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) 💰 - Set unique prices per gallery for complete pricing control and maximum profits
-* [Packages](https://www.sunshinephotocart.com/addon/packages/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) 📦 - Bundle products together to encourage larger orders and increase average order value
-* [Product Options](https://www.sunshinephotocart.com/addon/product-options/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) ⚙️ - Offer customizable options like frames, paper types, and finishes to increase sales
-* [Advanced Analytics](https://www.sunshinephotocart.com/addon/analytics/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) 📊 - Understand what sells best with detailed gallery analytics, best sellers, and profit insights
-* [Multi Image Products](https://www.sunshinephotocart.com/addon/multi-image-products/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) 🖼️ - Sell products like photo boxes or albums where clients select multiple photos
-* [Automated Emails](https://www.sunshinephotocart.com/addon/automated-email-marketing/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) 📧 - Send automated emails based on client gallery interactions to nurture relationships and drive sales
-* [Client Messaging](https://www.sunshinephotocart.com/addon/messaging/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) 💬 - Simplify gallery invitations with professional message templates
-* [Session Fees](https://www.sunshinephotocart.com/addon/session-fees/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) 📅 - Offer bookable time slots with online payments and include products with your session fees
-* [Volume Galleries](https://www.sunshinephotocart.com/addon/volume-galleries/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) 📚 - Build hundreds of galleries in a quick, easy workflow perfect for school photographers and high-volume events
-* [Cloud Storage](https://www.sunshinephotocart.com/addon/cloud-storage/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) ☁️ - Offload images to Amazon S3, Google Cloud, or DigitalOcean Spaces for unlimited storage and faster delivery
-* [Gift Cards](https://www.sunshinephotocart.com/addon/gift-cards/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) 🎁 - Sell gift cards that clients can redeem for prints and products in any gallery
-* [Minimum Order](https://www.sunshinephotocart.com/addon/minimum-order/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) 🛒 - Set minimum order amounts to ensure every sale is worth your time
-* [Price List](https://www.sunshinephotocart.com/addon/price-list/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) 📋 - Display your product pricing anywhere on your site with a simple shortcode
-* [Quantity Discounts](https://www.sunshinephotocart.com/addon/tiered-pricing/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) 📉 - Reward bulk purchases with automatic volume discounts to increase order sizes
-* [Sell Anything](https://www.sunshinephotocart.com/addon/sell-anything/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) 🛍️ - Sell products that don't require a photo selection, like gift prints or studio merchandise
-* [Video Sales](https://www.sunshinephotocart.com/addon/video-sales/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) 🎬 - Sell video clips and slideshows alongside your photo galleries
-* [Exports](https://www.sunshinephotocart.com/addon/exports/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) 📤 - Simplify financial reporting and order fulfillment with effortless CSV exports of order data
+* [Digital Downloads](https://www.sunshinephotocart.com/addon/digital-downloads/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Sell digital files at any size with instant, secure download access for your clients
+* [Discount Codes](https://www.sunshinephotocart.com/addon/discounts/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Boost sales with flexible discount codes that encourage larger purchases
+* [Lightbox](https://www.sunshinephotocart.com/addon/lightbox/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Deliver a premium browsing experience with beautiful lightboxes and slideshows for your client photo galleries
+* [Price Levels](https://www.sunshinephotocart.com/addon/price-levels/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Set unique prices per gallery for complete pricing control and maximum profits
+* [Packages](https://www.sunshinephotocart.com/addon/packages/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Bundle products together to encourage larger orders and increase average order value
+* [Crop & Wall Preview](https://www.sunshinephotocart.com/addon/crop-wall-preview/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Let clients pick the exact crop for every print and see it hanging on a wall at real size before they buy
+* [Product Options](https://www.sunshinephotocart.com/addon/product-options/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Offer customizable options like frames, paper types, and finishes to increase sales
+* [Advanced Analytics](https://www.sunshinephotocart.com/addon/analytics/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Understand what sells best with detailed gallery analytics, best sellers, and profit insights
+* [Multi Image Products](https://www.sunshinephotocart.com/addon/multi-image-products/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Sell products like photo boxes or albums where clients select multiple photos
+* [Automated Emails](https://www.sunshinephotocart.com/addon/automated-email-marketing/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Send automated emails based on client gallery interactions to nurture relationships and drive sales
+* [Client Messaging](https://www.sunshinephotocart.com/addon/messaging/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Simplify gallery invitations with professional message templates
+* [Session Fees](https://www.sunshinephotocart.com/addon/session-fees/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Offer bookable time slots with online payments and include products with your session fees
+* [Volume Galleries](https://www.sunshinephotocart.com/addon/bulk-galleries/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Build hundreds of galleries in a quick, easy workflow perfect for school photographers and high-volume events
+* [Cloud Storage](https://www.sunshinephotocart.com/addon/cloud-storage/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Move your photos to Amazon S3, Backblaze B2, Bunny, Cloudflare R2, DigitalOcean Spaces, Google Cloud or Wasabi for more storage space and faster loading
+* [Gift Cards](https://www.sunshinephotocart.com/addon/gift-cards/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Sell gift cards that clients can redeem for prints and products in any gallery
+* [Advanced Shipping](https://www.sunshinephotocart.com/addon/advanced-shipping/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Set different shipping prices based on the customer's cart or shipping address
+* [Minimum Order](https://www.sunshinephotocart.com/addon/minimum-order/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Set minimum order amounts to ensure every sale is worth your time
+* [Price List](https://www.sunshinephotocart.com/addon/price-list/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Display your product pricing anywhere on your site with a simple shortcode
+* [Quantity Discounts](https://www.sunshinephotocart.com/addon/quantity-discounts/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Reward bulk purchases with automatic volume discounts to increase order sizes
+* [Sell Anything](https://www.sunshinephotocart.com/addon/sell-anything/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Sell products that don't require a photo selection, like gift prints or studio merchandise
+* [Video Sales](https://www.sunshinephotocart.com/addon/video-sales/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Sell video clips and slideshows alongside your photo galleries
+* [Exports](https://www.sunshinephotocart.com/addon/exports/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Simplify financial reporting and order fulfillment with effortless CSV exports of order data
 
 ### Payment Gateways
 
 **Included Free:**
-* **PayPal** 💳 - Fully included in the free core plugin with no platform fees or add-on required!
+* **PayPal** - Fully included in the free core plugin with no platform fees or add-on required!
 
 **Available in Free Version (with 5% platform fee):**
-* **Stripe** 💳 - Accept credit cards and all Stripe-supported payment methods. [Upgrade to remove platform fees](https://www.sunshinephotocart.com/addon/stripe/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme)
-* **Square** 💳 - Accept payments in-person or online. [Upgrade to remove platform fees](https://www.sunshinephotocart.com/addon/square/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme)
+* **Stripe** - Accept credit cards and all Stripe-supported payment methods. [Upgrade to remove platform fees](https://www.sunshinephotocart.com/addon/stripe/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme)
+* **Square** - Accept payments in-person or online. [Upgrade to remove platform fees](https://www.sunshinephotocart.com/addon/square/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme)
 
 **Available with Add-ons (Pro/Plus plans):**
 * [Authorize.net](https://www.sunshinephotocart.com/addon/authorize-net/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) - Enterprise payment processing for businesses
@@ -157,9 +159,9 @@ Get your client photo gallery up and running in 5 minutes:
 2. **Configure settings** - Go to Sunshine > Settings to set up your business information, payment methods, and shipping options
 3. **Create products** - Add your print products (e.g., 8x10, 11x14, 16x20) or digital download options
 4. **Create your first gallery** - Upload images and create your first client photo gallery
-5. **Start selling** - Share your gallery with clients and start accepting orders with zero commissions! 💰
+5. **Start selling** - Share your gallery with clients and start accepting orders with zero commissions!
 
-[Watch our video tutorial](https://www.sunshinephotocart.com/docs/getting-started/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) or [try our live demo](http://demo.sunshinephotocart.com) to see Sunshine Photo Cart in action.
+[Read the setup guide](https://www.sunshinephotocart.com/docs/setup-guide/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) or [try the live demo](http://demo.sunshinephotocart.com) to see Sunshine Photo Cart in action.
 
 == Frequently Asked Questions ==
 
@@ -181,7 +183,7 @@ Sunshine Photo Cart supports multiple payment methods. **PayPal is included free
 
 = Are there any limits on galleries, images, or products? =
 
-No! Sunshine Photo Cart has no limits on galleries, images, products, or orders. You can create unlimited client photo galleries, upload unlimited images, and sell unlimited products. The only limitation is your web hosting storage space. If you need more storage, Sunshine integrates with Amazon S3 via the [WP Offload S3 plugin](https://wordpress.org/plugins/amazon-s3-and-cloudfront/) for unlimited cloud storage.
+No! Sunshine Photo Cart has no limits on galleries, images, products, or orders. You can create unlimited client photo galleries, upload unlimited images, and sell unlimited products. The only limit is your web hosting storage space. If you need more room, the [Cloud Storage add-on](https://www.sunshinephotocart.com/addon/cloud-storage/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) moves your photos to Amazon S3, Backblaze B2, Bunny, Cloudflare R2, DigitalOcean Spaces, Google Cloud or Wasabi.
 
 = Can I password protect my client photo galleries? =
 
@@ -197,7 +199,7 @@ Yes, with the [Digital Downloads add-on](https://www.sunshinephotocart.com/addon
 
 = Is there a demo I can try? =
 
-Yes! You can [try our live demo](http://demo.sunshinephotocart.com) to see how client photo galleries work, or [create your own sandbox environment](https://www.sunshinephotocart.com/sandbox/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) with full admin access to test all features.
+Yes! You can [try the live demo](http://demo.sunshinephotocart.com) to see how client photo galleries work, or [create your own sandbox environment](https://www.sunshinephotocart.com/sandbox/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) with full admin access to test all features.
 
 = What types of photographers use Sunshine Photo Cart? =
 
@@ -205,7 +207,7 @@ Sunshine Photo Cart is used by wedding photographers, portrait photographers, sc
 
 = Does Sunshine Photo Cart work with my WordPress theme? =
 
-Yes! Sunshine Photo Cart works with any WordPress theme and popular page builders. The plugin automatically integrates with your existing WordPress theme, using your theme's styling and layout so your client photo galleries seamlessly match your website's design. You can also choose from our custom design layouts if you prefer a dedicated gallery look. No technical expertise required—it just works!
+Yes! Sunshine Photo Cart works with any WordPress theme and popular page builders. The plugin automatically integrates with your existing WordPress theme, using your theme's styling and layout so your client photo galleries seamlessly match your website's design. You can also choose one of the built-in gallery designs if you prefer a dedicated gallery look. No technical expertise required—it just works!
 
 = Can I use this for client proofing without selling photos? =
 
@@ -213,7 +215,7 @@ Yes! While Sunshine Photo Cart includes powerful e-commerce features, you can al
 
 = Where can I get help or support? =
 
-We offer comprehensive support through our [support documentation](https://www.sunshinephotocart.com/support/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) and [support forums](https://www.sunshinephotocart.com/support/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme). Our team is here to help you succeed with your client photo galleries.
+Help is available through the [support documentation](https://www.sunshinephotocart.com/support/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) and [support forums](https://www.sunshinephotocart.com/support/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme). Support is handled directly by the developer of Sunshine Photo Cart.
 
 = Does this work with any currency? =
 
@@ -221,11 +223,11 @@ Yes! Sunshine Photo Cart supports all currencies worldwide. Set your currency in
 
 = Can I help translate Sunshine Photo Cart? =
 
-Yes! We welcome translation contributions. [Visit our translation site](https://www.sunshinephotocart.com/docs/translations/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) to see active translations, help refine existing translations, or start a new translation.
+Yes! Translation help is always welcome. [Visit the translations page](https://www.sunshinephotocart.com/docs/translations/?utm_source=wordpress.org&utm_medium=link&utm_campaign=readme) to see active translations, help refine existing translations, or start a new translation.
 
 = How do I report security vulnerabilities? =
 
-Security is important to us. Please report security bugs through the [Patchstack Vulnerability Disclosure Program](https://patchstack.com/database/vdp/sunshine-photo-cart). The Patchstack team helps validate, triage, and handle security vulnerabilities responsibly.
+Please report security bugs through the [Patchstack Vulnerability Disclosure Program](https://patchstack.com/database/vdp/sunshine-photo-cart). The Patchstack team helps validate, triage, and handle security vulnerabilities responsibly.
 
 == Screenshots ==
 
@@ -243,95 +245,154 @@ Security is important to us. Please report security bugs through the [Patchstack
 
 == Changelog ==
 
+= 3.8.4 - December 11, 2026 =
+* New: Customers screen has Registered and Guests tabs. Guests lists everyone without an account who ordered, gave their email to get into a gallery or agreed to gallery terms, with their own page showing their galleries, orders and records
+* New: Reopen an expired gallery for one person with a private link that works for as long as you pick, from the Expires column or the gallery's expiration setting, and optionally email it to them
+* New: Photos still being processed show a "still processing" picture instead of the broken-image one, and you can upload your own in Settings > Galleries when Delay image processing is on. A short note above the photos tells customers some are still being prepared
+* Security: Visitors can no longer read private posts by pointing a fake comment at a photo in a private gallery
+* Security: Photo comments can only be added through the gallery's comment box, so gallery access and the approval setting always apply
+* Security: The photo comment box turns away repeat comments and disallowed words, holds comments with moderation words, checks with Akismet, and limits how many one visitor can post in an hour
+* Security: What customers type (name, email, phone, VAT number, order notes, comments on cart items and photos, the favorites share note) and payment error messages always show as plain text in the admin and in emails, so a visitor can't add code that runs when you open an order
+* Security: A Stripe payment error sent from the browser can only mark an order failed while it's still waiting for a Stripe payment
+* Security: Only photos that the visitor can open and that are for sale go in the cart, one by one, with Add all to cart on the favorites page, or picked for a multi-image product or package. The photo picker offers the same ones, from the galleries you allow for that product, and takes only as many as fit
+* Security: Every wrong gallery password, login and download passcode counts toward the limit on attempts
+* Security: Store credit and discount code uses are counted one order at a time, so a customer's credit and a code's number of uses are always right. An order paid on another site after its code ran out of uses says so in its log
+* Security: With WP Offload Media, gallery photos are sent to your bucket once they're finished, with their watermark and their own random file names. Run Regenerate Images to update photos you already have
+* Security: Only users who can manage customers can save changes on a customer's page
+* Enhancement: A gallery that asks for an email skips that step for visitors who already gave theirs at another gallery or when agreeing to gallery terms, and adds them to its "Provided Emails" list. Logged-in customers are never asked, since their account email is used
+* Enhancement: Customer and guest pages show profile and credits in a narrow column beside orders, favorites and activity, with totals across the top and no empty boxes
+* Enhancement: Draft, pending, private and scheduled galleries can be picked as the parent gallery, in the gallery editor and in Quick Edit
+* Enhancement: Photos use their own alt text when one is saved, in galleries, the cart, checkout and emails, instead of the photo's name. With Thumbnail Content set to Nothing, no alt text shows, as before
+* Change: Emails visitors give at a gallery are saved in lowercase, so someone who types theirs with different capital letters counts once
+* Fix: Customer order counts and order totals include paid orders and refunded orders where some money was kept, not pending, cancelled or fully refunded ones. Updating corrects both for existing customers
+* Fix: Photos from a gallery that expires (or closes with the gallery above it) after they're added to the cart are taken out of the cart
+* Fix: An order fully refunded in more than one part no longer counts as a sale on the dashboard, in reports or in customer counts
+* Fix: Image Protection blocks dragging a photo out of the gallery grid again
+* Fix: Page footer on a customer's page lines up with the rest of the screen
+* Fix: Customer page lists screenshot, save and print attempts and gallery terms agreements made as a guest with the same email
+* Fix: Screenshot, Save and Print Attempts table on the customer page has normal cell spacing
+* Fix: Order emails have space between the Shipping and Billing addresses, and the Track package link is underlined
+* Fix: Guests need to give a name to comment on a photo
+* Fix: Image Protection keeps photos blurred after Cmd + Space (Spotlight) or a launcher shortcut until the visitor is back on the page, so a screenshot app opened from there can't capture them
+* Fix: A PayPal payment that PayPal is still holding (an eCheck, a payment under review, or a currency your PayPal account doesn't hold yet) keeps the order on Pending Payment with no receipt yet. Sunshine checks with PayPal every hour and completes the order once the money arrives, or marks it Failed if PayPal declines it
+* Fix: A PayPal payment that PayPal declines is no longer marked paid, and an order PayPal took the money for still completes when PayPal's answer to checkout gets lost
+* Fix: A customer who has already paid on the checkout page (Stripe, Square, Mercado Pago) gets their receipt instead of a message that something in their order is no longer available
+* Fix: Regenerate gives every photo size a new address, also for photos uploaded with plain file names or with secure file names off, so browsers and caches show the new look (like a watermark change) right away
+* Fix: When store credit, a gift card or a discount code runs out while a customer is paying, or their cart changes in another tab, checkout stops before charging them and shows the new total, instead of taking the old amount and leaving the order on Pending Payment with no receipt
+* Fix: Logged-in customers always see every photo they favorited, even after logging in on another browser or device (or when you switch into their account). Favorites from a password-protected gallery open and can be added to the cart without asking for the password again
+* Fix: "Notify customer via email" on a PayPal refund now emails the customer
+* Fix: PayPal's card form fills in the state, and no longer shows "false" as the apartment when the customer left it empty
+* Fix: Refunding the rest of a Square order after a part refund no longer asks Square to give back more of the platform fee than was taken
+* Fix: Galleries with Gallery Sharing on show a Share button at the top, next to Visit store, so visitors can share the whole gallery. Header buttons also use the theme's font now
+* Fix: Text boxes on checkout, account, gallery access, comments and in pop-up windows use your theme's font. The checkout Notes box no longer shows a typewriter font
+* Fix: Lines of gallery terms text have normal space between them
+* Fix: The favorites selection tray no longer shows on the cart, checkout, account and order pages, where it covered the totals
+* Fix: Screen readers read the right label for the plus and minus quantity buttons in the gallery store
+* Fix: Hide promos hides every promo, including the footer, Upgrade links, dashboard, reports, customer page and Integrations settings. The setting now says it needs a Basic, Plus or Pro plan
+* Fix: The All count on the Orders screen no longer includes orders in the trash
+* Fix: Reports say Paid Orders instead of Completed Orders, since the number counts every paid order
+* Fix: A new tax rate for Canada suggests HST or GST/QST as its name in the provinces that charge it, instead of always GST
+* Fix: Saving a gallery in the Cover design no longer tries to resize a small cover photo every time
+* Fix: The links in the Reset Password and Sign Up emails work when the customer's username has a + or another special character in it
+* Fix: When two emails of the same kind go out together, the second one no longer keeps details or a recipient from the first
+* Fix: The order log says when a receipt or status email wasn't sent, instead of always saying it was. So does the order screen when you resend the receipt or change the status, and the tracking import counts only the emails that were sent. A payment problem email that failed is tried again the next time the payment service reports the problem
+* Fix: Free shipping from an automatic discount is offered on the same page load that adds the discount, so another shipping rate isn't picked for the customer first
+* Fix: A photo's files no longer stay on the server when your host stops a slow delete partway, and the gallery screen says how many photos couldn't be deleted so you can try again
+* Fix: Order images shot uses the time on the camera's clock for every photo, so photos no longer land hours out of place. Photos already in a gallery keep their dates until you click Refresh photo details on it
+* Fix: A gallery that never had a price level picked shows the level it really uses, on the edit screen and in Quick Edit. Saving one no longer switches it to the first level in the list
+* Fix: Regenerate Images no longer deletes another photo whose file name starts the same, like smith-alex.jpg when it redoes smith.jpg
+* Fix: Regenerate Images names every photo it couldn't finish in a list at the top, including ones where the server stopped partway or the watermark couldn't be added
+* Fix: In block themes like Twenty Twenty-Five, gallery and photo pages use the theme's page template, so they no longer show blog parts like "Written by", the post date and "More posts". A template you made for galleries is still used
+* Fix: In block themes, a gallery's title no longer shows twice, and the theme's own copy of the cover photo is left out
+* Fix: The Classic and Cover layouts take over the whole gallery page in block themes when only Gallery Theme uses them, and with Alternate integration on
+* Fix: Regenerate Images keeps the photo sizes a WPML translation of the photo uses
+
 = 3.8.3 - December 1, 2026 =
-* New: Add from Print Lab (Products > Add from Print Lab) adds many products at once from a print lab's catalog. Find a product, check the sizes to sell, price them all with one rule, and pick a category. Print lab add-ons that support it show up there
-* Security: A shared favorites link now stops working after 30 days, for logged-in customers too. Each share makes its own link with the favorites as they were when shared. Old share links from logged-in customers, and the older ?key= link, no longer work
-* Security: Locked photos can no longer be added to a package or multi-image product in the cart
-* Security: WordPress's own gallery lists and feeds (?post_type=sunshine-gallery) no longer list galleries to visitors
-* Security: Digital Downloads zips and Video Sales videos are no longer listed in the WordPress REST API or reachable as attachment pages
-* Security: Yoast SEO no longer shows a locked gallery's cover photo or photo in its share tags and schema
+* New: Image Protection (Settings > Galleries) shows a copyright notice when someone tries to screenshot, save or print, and can blur part of each photo on phones
+* New: Record attempts saves each screenshot or save try to the new Protection Log, with the gallery, photo and person
+* New: Home screen app lets clients add a gallery to their phone's home screen (Settings > Galleries > Home screen app)
+* New: Add a carrier and tracking number to any shipped order, shown in the Order Status Update email with a tracking link
+* New: Import tracking numbers for many orders at once from a CSV file (Sunshine > Tools > Import tracking numbers)
+* New: Refresh license on your plan checks every license on the site at once
+* New: The Licenses screen shows which site each key is activated for, when it was last checked, and when checks keep failing
+* New: Site Health Info shows each license's status, end date, last check and site
+* Security: Shared favorites links need a valid share key and stop working after 30 days
+* Security: Locked photos can't be added to a package or multi-image product
+* Security: WordPress's own gallery lists and feeds no longer list galleries to visitors
+* Security: Digital Downloads zips and Video Sales videos are hidden from the REST API and attachment pages
+* Security: Yoast SEO no longer shows a locked gallery's photos in share tags and schema
+* Security: Embeds of a gallery or photo link follow the gallery's access settings
 * Security: The favorites share email only uses the sender name from the share form
-* Security: The Stripe payment return page now checks the payment's secret
+* Security: The Stripe payment return page checks the payment's secret
+* Security: Sunshine's log files hide most of each email address
+* Security: Text customers type (notes, addresses, search words) is never run as a shortcode on block themes
+* Enhancement: Gallery photos upload 3 at a time, about 2.5 to 3 times faster (change it with the `sunshine_upload_concurrency` filter)
+* Change: Image Theft Prevention is now "Protect all galleries" under Image Protection, and no longer applies on order pages
+* Change: The Tools screen shows its tools in a grid, with group buttons along the top
+* Change: With Page Builder on or a block theme, photo pages use the theme's post template
+* Change: Print lab add-ons can say why no shipping method is offered at checkout
+* Change: Add-ons can change the photo count shown in the FTP folder list
+* Change: Add-ons can put new products in the default category and finish orders marked paid by hand
+* Fix: Sites updating from Sunshine 2 no longer get stuck on the database update notice
+* Fix: Password galleries saved outside the gallery screen (Connect API, WP-CLI, imports) get a random password and their cover photo size
+* Fix: Deleting a price level moves its galleries and photos back to the default price level
 * Fix: Gallery search words and checkout notes no longer show added backslashes
-* Security: New entries in Sunshine's log files (the debug log and the error log), and the lines Sunshine adds to the WordPress debug log, now hide most of each email address, so a log sent to support doesn't show customers' emails. A few letters are kept as a hint of whose it is: derek@example.com shows as d***k@e***.com
-* Security: On block themes (or with the Alternate integration setting on), text a customer types (order notes, addresses, gallery search words) always shows as plain text on order and search pages and is never run as a shortcode. Checkout also ignores a note when the Notes field is turned off
-* Fix: Sites updating from Sunshine 2 could get stuck with the "needs the database to be updated" notice. If the update steps weren't finished on the first visit to the update page, later visits showed only the changelog. The steps now show until the update is done
-* Fix: A password gallery saved anywhere other than the gallery screen (the Connect API, WP-CLI, imports) now gets a random password when it has none, and the Cover theme's cover photo size is made, the same as a save on the gallery screen
-* Fix: Deleting a price level now puts the galleries and photos that used it back on the default price level. Before, they kept charging the deleted level's prices, which no screen could show or change
-* Change: The step that puts a new product in the default category is now a public function, `sunshine_product_set_default_category()`, so add-ons that make products can use it
-* Fix: Add-ons can now finish an order that was marked paid by hand, the same way the order screen does. The step is a public function, `sunshine_order_finish_if_paid()`
-* New: Image Protection (Settings > Galleries). When someone tries to take a screenshot, save the page or print, a notice you write reminds them the photos are copyrighted, and printing shows the notice instead of the page. On phones and tablets, part of each photo can stay blurred (around a circle, one side or one corner half), and visitors tap a photo to move the blur. Photos can also blur while the page is in the background. Each gallery can turn protection on or off
-* New: Record attempts. Each try is saved with the date, gallery, photo and who it was, shown on the new Sunshine > Protection Log page, on the gallery's Protection Log tab and on the customer's page. The notice then says it was recorded, and a line about it is added to your gallery terms so visitors know before they agree. Records are deleted after 12 months unless you change it (Settings > Privacy & Data), and are included in WordPress privacy exports and erasures
-* Change: The Image Theft Prevention setting is now "Protect all galleries" in the new Image Protection section at the bottom of Settings > Galleries, and no longer applies on order pages, so receipts can still be printed
-* New: Home screen app. Clients can add a gallery to their phone's home screen, where it opens full screen with its own icon, like an app (Settings > Galleries > Home screen app). The icon is the App Icon setting, then the gallery's featured image, then your site icon
-* Fix: On the settings screen, picking a second image (like the logo after another image) no longer puts it in the first image's spot
-* New: Tracking on every order. Pick the carrier and add the tracking number to any shipped order, and it shows in the Order Status Update email with a link to track the package. UPS, USPS, FedEx and DHL links are made from the number; for other carriers, add the link yourself. Tracking from a print lab add-on shows in the same place
-* New: Import tracking numbers for many orders at once from a CSV file, such as one your shipping app exports (Sunshine > Tools > Import tracking numbers). The columns can have any names; Sunshine works out which is which, and you can change it. You see what each row will do before anything is saved, and you can mark the orders Shipped/Completed and email each customer their tracking
-* Change: Print lab add-ons can say what went wrong at checkout when no shipping method can be offered, such as the lab being unreachable, instead of always asking the customer to check their address
-* Fix: An order whose product and photo were both deleted no longer causes a critical error on the order screen, invoice or receipt. It shows a placeholder image instead
-* Change: The Tools screen now shows its tools in a grid of boxes, like the Add-ons screen, with buttons along the top to show one group at a time (Images, Clean Up, Cloud Storage, Orders, Setup)
-* Security: WordPress embeds of a gallery or photo link (and the oEmbed link behind them) now only show galleries and photos the visitor can already open, following the gallery's password, email, terms, login and expiry settings
-* Security: A shared favorites link only shows favorites when it has a valid share key
-* Change: With the Page Builder setting on, or a block theme, photo pages use the theme's regular post template instead of a photo template of its own, so the gallery's access screens always come first
-* Fix: On phones, the Price List add-on's list shows one category per row instead of squeezing three side by side, which made pages scroll sideways
-* Fix: A ZIP+4 code like 80202-1234 matches a zip code rule for 80202, in tax rates, Local Delivery and Advanced Shipping. Before, only zip ranges and wildcards matched it
-* Fix: When only one shipping rate is offered, the checkout order summary shows it and its price right away, instead of "Select shipping method" until the customer clicks Next Step. Before, offering a pickup location too stopped it from being picked
-* Change: Add-ons can change the photo count shown after each folder in the FTP folder list, so Volume Galleries can count the photos in the folders inside it. A folder with one photo says "1 image", not "1 images"
-* Fix: Add-ons that use your Pro, Plus or Basic license key now always show that plan's end date, so the license bar no longer says they expired after your plan renewed. When the plan does expire, the bar names the plan instead of every add-on
-* New: Refresh license on your plan checks every license on the site at once, including the add-ons that use the plan's key
-* New: The Licenses screen shows which site each key is activated for and when it was last checked. When your site hasn't been able to reach sunshinephotocart.com to check a license for two weeks, it says so with the reason, and the license bar links there
-* New: The Sunshine Photo Cart part of Tools > Site Health > Info now shows each license's status, end date, last check and the site it's activated for, instead of only saying a key is there, so they're included when you copy your system info for a support ticket. Only the last 4 characters of a key are shown
-* Enhancement: Photos added to a gallery now upload 3 at a time instead of one by one, about 2.5 to 3 times faster on real hosts. The number can be changed with the `sunshine_upload_concurrency` filter
-* Fix: Photos uploaded together no longer go missing from the gallery or replace each other when their file names match, and they keep the order you picked them in when sorted by upload date
-* Fix: When the server is slow to answer and a photo is sent again, it is no longer added to the gallery twice
-* Fix: The Print Labs, Payments and Shipping list pages in Settings no longer show a Save Settings button with nothing to save
-* Fix: Changing the country at checkout no longer clears the name, street and city the customer already typed
-* Fix: Passwords with quotes, backslashes, < or % characters, or two spaces in a row now work in every Sunshine login, signup, password reset and account form, the same as on the WordPress login screen
-* Fix: Prices no longer lose digits when the Decimal Separator setting is empty, so 3000 Ft shows as 3.000 Ft instead of 3.0 Ft
-* Fix: Email templates copied into a child theme's sunshine/email folder are now used. Before, only a copy in the parent theme worked
-* Fix: Every template tag listed for an email now works: [image_name] and [gallery_name] in Image Comment, [comment] in Order Comment and [favorites_url] in Favorites (Custom Recipient). The Customer Order Receipt email now lists [receipt_link], [invoice_url] and [invoice_link]
-* Fix: The Weekly Summary email goes out at 8am in your site's time zone instead of 8am UTC. Sites that already have it set are moved to the new time once
-* Fix: The Order Status Update email no longer shows a View invoice button when invoices are turned off
-* Fix: Uploading a file that isn't a photo to a gallery (like a PDF with Digital Downloads) now says the file was saved and won't show with the photos, instead of showing nothing
-* Fix: A gallery's photo count goes down when one of its photos is deleted somewhere else, like the Media Library or WP-CLI
-* Fix: The remove icon in the cart now takes the color of the text around it instead of the theme's link color, which could hide it, and is a little bigger and easier to tap
-* Fix: After a fresh install, a photo upload or other background request in the admin is no longer sent to the setup screen. The setup screen opens on the next admin page instead
-* Fix: Tools > Site Health > Info now says NULL for a hidden key that isn't set, instead of always saying "Hidden, but present"
-* Fix: The `sunshine_order_statuses_completed` filter now works, and adding a status with the `sunshine_order_statuses_paid` filter no longer adds it to the completed statuses too
+* Fix: Picking a second image on the settings screen no longer puts it in the first image's spot
+* Fix: An order whose product and photo were both deleted no longer causes a critical error
+* Fix: The Price List add-on shows one category per row on phones
+* Fix: ZIP+4 codes like 80202-1234 match zip code rules for 80202
+* Fix: A single shipping rate shows in the checkout summary right away
+* Fix: Add-ons on your Pro, Plus or Basic key show the plan's end date, so they no longer show as expired after you renew
+* Fix: Photos uploaded together no longer go missing or replace each other when file names match, and keep their order
+* Fix: A photo sent again on a slow server is no longer added twice
+* Fix: The Print Labs, Payments and Shipping list pages no longer show an empty Save Settings button
+* Fix: Changing the country at checkout no longer clears the name, street and city
+* Fix: Passwords with quotes, backslashes, < or % characters, or double spaces work in every Sunshine login and account form
+* Fix: Prices no longer lose digits when the Decimal Separator setting is empty
+* Fix: Email templates in a child theme's sunshine/email folder are used
+* Fix: Every template tag listed for an email works
+* Fix: The Weekly Summary email goes out at 8am site time instead of 8am UTC
+* Fix: The Order Status Update email hides the View invoice button when invoices are off
+* Fix: Uploading a file that isn't a photo to a gallery says it was saved and won't show with the photos
+* Fix: A gallery's photo count drops when one of its photos is deleted elsewhere
+* Fix: The cart's remove icon matches the text color and is easier to tap
+* Fix: Background admin requests after a fresh install are no longer sent to the setup screen
+* Fix: Site Health Info says NULL for a hidden key that isn't set
+* Fix: The `sunshine_order_statuses_completed` filter works, and `sunshine_order_statuses_paid` no longer adds statuses to completed
 
 = 3.8.2 - November 11, 2026 =
-* New: Gallery terms. Visitors can be asked to agree to your terms before they see a gallery's photos, such as not saving them or removing watermarks (Settings > Galleries > Gallery Terms, and a Terms option on each gallery). Sunshine keeps a record of who agreed, when, and to which wording, on the gallery and the customer's screen. Guests also give their email when they agree, unless you turn that off. This discourages copying, but it can't stop a screenshot
-* New: A cropped copy made in Lightroom for a customer's print order is never added to a gallery, even if it lands in a folder Sunshine checks for new photos or is uploaded by hand
-* Fix: On sites where WP-CLI runs scheduled tasks, such as SiteGround with its Security plugin, a folder check no longer stops the next one from running for 10 minutes
-* Change: Add-ons covered by your Pro, Plus or Basic plan now use the plan's license key, and the Licenses screen lists them under the plan instead of asking for a key for each one. Older sites that still had a separate, expired key for each add-on switch over by themselves. Add-ons bought on their own keep their own key
-* Fix: The license bar no longer says an add-on expired when the real problem is a wrong key or a different site. It names the problem and links to the Licenses screen
-* Fix: Turning off one add-on no longer takes your site off your Pro, Plus or Basic license, which made every add-on show as unlicensed
-* Fix: An expired license shows the date it really expired, not today's date
-* Fix: Turning an add-on back on keeps the key you bought it with, instead of always switching it to your plan's key
-* Fix: Pressing Activate on the Licenses screen only activates that one license, and a server error or firewall page no longer shows as a successful activation
-* Fix: On sites with thousands of galleries, the Media Library could show "No media files found" on hosts that limit how long a database query can be, such as WP Engine
-* Fix: Images added to a page, post or shop product no longer get extra copies at Sunshine's gallery sizes, which nothing shows and which used up server space. Pick one as a gallery's featured image and Sunshine makes its sizes then
-* Change: With a Basic or Plus license, the Licenses screen still shows the Plus and Pro fields, so you can enter an upgraded key
-* Dev: New filter sunshine_add_to_cart_meta and JavaScript event sunshine_add_to_cart_data let an add-on save its own data on a cart line from the product window. The data is in place before the cart looks for a matching line, so lines that only differ in it stay separate
-* Fix: On phones, details add-ons show on a cart line, like the photos in a package, line up under the product name instead of slipping to the left edge
+* New: Gallery terms ask visitors to agree to your terms before seeing a gallery's photos, and keep a record of who agreed (Settings > Galleries > Gallery Terms)
+* New: Cropped copies made in Lightroom for a print order are never added to a gallery
+* Change: Add-ons covered by your Pro, Plus or Basic plan use the plan's license key and are listed under it
+* Change: With a Basic or Plus license, the Licenses screen still shows the Plus and Pro fields for an upgraded key
+* Dev: New `sunshine_add_to_cart_meta` filter and `sunshine_add_to_cart_data` JavaScript event let add-ons save their own data on a cart line
+* Fix: Folder checks no longer block each other for 10 minutes on sites where WP-CLI runs scheduled tasks
+* Fix: The license bar names the real problem, like a wrong key or a different site, instead of saying expired
+* Fix: Turning off one add-on no longer takes your site off your plan's license
+* Fix: An expired license shows the date it really expired
+* Fix: Turning an add-on back on keeps the key you bought it with
+* Fix: Activate on the Licenses screen only activates that license, and a server error no longer shows as success
+* Fix: The Media Library no longer shows "No media files found" on some hosts for sites with thousands of galleries
+* Fix: Images added to pages, posts or products no longer get copies at Sunshine's gallery sizes
+* Fix: On phones, add-on details on a cart line line up under the product name
 
 = 3.8.1 - November 5, 2026 =
-* Security: Add-on updates are refused unless they're signed by Sunshine Photo Cart, so a hacked update server can't push a bad add-on to your site
-* Change: Sunshine now needs WordPress 5.9 or newer. Image uploads did not work on older WordPress versions running PHP 7
-* Change: Import from FTP folder also finds .jpeg and .png photos, the same as browser uploads, and works with folder names that have brackets
-* New: Sunshine can check the folders your galleries were imported from for new photos, every hour, twice a day or once a day (Settings > Galleries > Check folders for new photos). Photos added later to a gallery's FTP folder, or its cloud folder with the Cloud Storage add-on, are brought in by themselves. Photos are only ever added: one removed from the folder stays in the gallery, and one you delete from the gallery is not brought back
-* New: Regenerating images for a gallery with sub-galleries asks whether to do the sub-galleries too
-* New: Regenerate Images in the Bulk actions menu on the Galleries list, to regenerate several galleries at once
-* Fix: Orders saved without their items on older databases (MySQL or MariaDB 5.5), which left the order screen, invoice and packing list empty
-* Fix: Regenerate Images made full-size copies instead of the thumbnail and large sizes when Delay image processing was on, which made the watermark look small and centered
-* Fix: A missing thumbnail or large size is made at its real size now instead of as a full-size copy of the original
-* Fix: The watermark could land on a photo's original file when its large size was missing. The original is never watermarked now
-* Fix: Regenerate Images uses the original from cloud storage when the local copy was changed, such as by a watermark, so photos aren't stamped twice
-* Fix: A gallery photo with no large size shows its thumbnail or a placeholder to visitors, never its unwatermarked original
-* Fix: Files saved by other scheduled tasks could land in a gallery's folder after background image processing
-* Fix: Regenerate Images run through the API makes only Sunshine's watermarked sizes and keeps large photos at full size
-* Fix: A whole-gallery purchase can be added to the cart from a main gallery whose photos are all in its sub-galleries
-* Fix: With Polylang's media translation on, galleries showed only the photos set to the visitor's language and Load more stopped working. Galleries now show all their photos in every language
+* New: Check gallery import folders for new photos hourly, twice a day or daily (Settings > Galleries > Check folders for new photos)
+* New: Regenerating a gallery with sub-galleries asks whether to do them too
+* New: Regenerate Images in the Galleries list Bulk actions menu
+* Security: Add-on updates are refused unless they're signed by Sunshine Photo Cart
+* Change: Sunshine now needs WordPress 5.9 or newer
+* Change: Import from FTP folder also finds .jpeg and .png photos, and folder names with brackets
+* Fix: Orders on MySQL or MariaDB 5.5 were saved without their items
+* Fix: Regenerate Images made full-size copies instead of thumbnail and large sizes when Delay image processing was on
+* Fix: A missing thumbnail or large size is made at its real size
+* Fix: The watermark could land on a photo's original file
+* Fix: Regenerate Images uses the cloud storage original when the local copy was changed, so photos aren't watermarked twice
+* Fix: A photo with no large size never shows its unwatermarked original to visitors
+* Fix: Files from other scheduled tasks could land in a gallery's folder
+* Fix: Regenerate Images through the API makes only Sunshine's watermarked sizes
+* Fix: A whole-gallery purchase can be added from a main gallery whose photos are all in sub-galleries
+* Fix: With Polylang media translation on, galleries show all their photos in every language
 
 = 3.8 - October 21, 2026 =
 * Security: Every payment method now confirms with the payment company that an order was really paid, in full, before the order is marked paid
@@ -390,110 +451,6 @@ Security is important to us. Please report security bugs through the [Patchstack
 * Fix: Regenerating images now uses your Image Quality setting for every size, not just the watermarked large image
 * Fix: Tools > Install process no longer turns your emails back on or resets who receives the admin emails
 * Fix: The Sunshine log now notes when an order status can't be set, like when that status has been deleted
-
-= 3.7.5 - October 13, 2026 =
-* Security: Visitors can no longer see photos from a gallery they don't have access to, like a password-protected or private gallery, through the share, add to cart, or product options windows
-
-= 3.7.4 - October 9, 2026 =
-* New: Each tax rate can have a name, like GST or VAT, that shows in place of "Tax" on the cart, checkout, order pages, emails and invoices. Picking a country on a tax rate fills in the usual name for that country, and rates without a name keep showing "Tax"
-* New: Packages can be added from "Add all to cart" on the Favorites page. One package goes in the cart, and the customer then picks a photo for each item in it, starting from their favorites
-* Fix: Invoices no longer list tax on its own line when prices are displayed with tax included, so the totals add up. The order total now says how much tax it includes, the same as the order page and emails
-* Security: Visitors can no longer use the favorites share link to send harmful data to the site
-* Security: Visitors can no longer post image comments in a gallery they don't have access to, like a password-protected or private gallery. Thanks to Raphael P. Cigana for reporting this
-* Fix: Downloading a very large Sunshine log or PHP error log could crash the site with a memory error
-* Fix: Gallery cover photos smaller than 1800px no longer cause PHP warnings in the Media Library list view
-* Fix: A free shipping method set to "Via Discount" now stays selected at checkout instead of the shipping step reopening with nothing chosen
-* Fix: Stripe orders now move to New as soon as checkout confirms the payment, even with a webhook signing secret filled in. Before, they stayed on Pending until Stripe's webhook arrived, and stayed there for good if it never did
-* Fix: An order can no longer be completed twice when checkout and a payment webhook both finish it, which could send the receipt emails twice and count a discount code twice
-* Fix: Customers who take more than 15 seconds to approve a Stripe payment with their bank no longer see an error while they're still approving, and the order is no longer marked Failed in the meantime. Checkout now shows a note that it's still waiting on the bank
-
-= 3.7.3 - October 1, 2026 =
-* New: A "Refresh photo details" button on the gallery edit screen reads the keywords, title, caption and photo date from your original files for photos already in that gallery and its sub-galleries, so galleries imported before this update can be searched by keyword
-* Fix: Viewing a gallery no longer gives a guest a session cookie, so galleries can be served from a page cache until the visitor adds to their cart, saves a favorite, or enters a gallery password. The cart's "Return to gallery" link still points to the gallery the item came from
-* Fix: The "Set your password" link in new account emails, including accounts created during bulk gallery creation, and password reset links showed the login/register screen instead of the new password form on sites where the account URL settings had never been saved
-* New: `sunshine_cart_item_tax_rate` filter to charge a different tax rate on individual cart items, such as a reduced VAT rate on some products
-* Tweak: Renamed the Privacy settings tab to Privacy & Data, and the Data tab to Usage Tracking
-* Fix: When the watermark image file is missing from the server (for example after it was moved to cloud storage), an admin notice now says new images aren't being watermarked, and the Sunshine log records each image that was skipped. Before, images were processed without a watermark and nothing said so
-* Fix: A license check that got back a page that wasn't license data, such as a firewall or maintenance page, no longer wipes the saved license status and expiration for every addon, and no longer logs PHP warnings
-* Fix: Pickup no longer adds products' Extra Shipping Cost to its price. Since 3.6.10, a Pickup set to 0 could charge the extra cost for each large item in the cart
-
-= 3.7.2 - September 24, 2026 =
-* Fix: The "Check your system information" link in the images-waiting warning opened a page that no longer exists. It now opens Tools > Site Health > Info, where the image queue details (images waiting, queue running, next run) have been added to the Sunshine section
-* Fix: A background image queue that lost its scheduled task is now rescheduled automatically on the next admin page load, instead of waiting for another upload. The warning now only shows when WordPress cron genuinely has not run, and says how long it has been
-* Change: The old Sunshine System Info page, unreachable since its menu entry was removed, is now deleted. Site Health is the one place for system information
-* Fix: Photos saved to favorites from a gallery that asks for an email address showed no add to cart option when the visitor came back in a new browser session
-* Security: Stored meta and option values were unserialized a second time after WordPress had already done so. A user with permission to edit orders or galleries could store a specially crafted value that would then be turned into a PHP object when the order or gallery was viewed. Values are now read only once, so a stored string stays a string
-* Change: An order now builds the customer it belongs to once instead of rebuilding it for every piece of customer information read from the order, which speeds up any screen or export that lists a lot of orders
-* Change: Added `sunshine_get_order_ids()` for developers, which takes the same arguments as `sunshine_get_orders()` but returns only order IDs, for code that needs to count or list orders without loading each one
-* Fix: The cart, checkout, account and favorites pages now send a header telling caches to skip them. Sunshine already set the flag that caching plugins look for, but a cache running on the server in front of WordPress never saw it, and could save one visitor's checkout page and hand it to the next person. Galleries keep their caching benefit until a visitor has a cart, a favorite, or a gallery password they entered
-* Fix: Choosing a photo for a print or download from the store page could fail with an error on sites with a large number of galleries
-
-= 3.7.1 - September 10, 2026 =
-* New: Automated Emails can now be sent when a gallery is published. The email waits until the gallery has photos and they have all finished processing, so it never goes out on a half-built gallery. Also available to developers as the `sunshine_gallery_ready` action
-* New: Warning in the admin when images are waiting to be processed but nothing is scheduled to process them, which usually means WordPress cron has stopped running
-* New: System Information now reports how many images are waiting to be processed, whether the queue is running, and when it next runs
-* Performance: Background image processing now runs continuously instead of 20 seconds out of every minute. Large uploads finish in roughly a third of the time
-* Performance: Saving a visitor's session no longer runs an extra database query on every request
-* Performance: Working out which galleries a discount or product source covers no longer refetches every gallery on the site once per selected gallery
-* Change: Images are no longer shown until they have finished processing. An image with no thumbnails yet used to fall back to the full-resolution original, so a customer opening a gallery mid-upload was served untouched, unwatermarked files. A placeholder is shown instead, and the gallery admin marks those images as processing
-* Change: Expired galleries are now listed in the customer's account area instead of quietly disappearing, and opening one explains that the gallery expired and when
-* Change: Every screen now records allowed customers on a gallery the same way. Galleries saved before this update keep working
-* Fix: Image processing no longer runs during a visitor's page load, where it could add up to 20 seconds to an unrelated page view and, on a timeout, lose the rest of that request's database writes including scheduled tasks
-* Fix: Background image processing could stop partway through and never restart on its own. A recurring check now picks the queue back up
-* Fix: Thumbnails no longer land in the wrong gallery's folder when one background run handles images from more than one gallery
-* Fix: A gallery that has had every one of its images deleted no longer leaves a check running every minute for good
-* Fix: An image whose processing failed now says so in the gallery admin instead of sitting there marked as still processing
-* Fix: Regenerating images now applies the new watermark and sends the rebuilt sizes to cloud storage when the rebuilt files end up named differently from the originals
-* Fix: Regenerating every image now works through them in a fixed order, so an image can no longer be done twice while another is never reached
-* Fix: Regenerating images no longer ends in a server error when the number of images changes mid-run. The missing position is reported and the run continues
-* Fix: Private galleries assigned to a customer through quick edit, bulk edit, bulk gallery creation or the API now appear in that customer's account area
-* Fix: Sessions were being deleted early on sites not set to UTC, by the site's timezone offset, clearing carts, favorites and gallery passwords too soon
-* Fix: Order pages no longer log a warning when opened without an order key, and an order with no key stored can no longer be opened by anyone
-* Fix: Gallery, product and customer selection boxes no longer show a blank entry when something that was selected has since been deleted
-* Fix: Payment methods your Stripe account cannot process can no longer be switched on, and card can no longer be switched off. Those toggles were meant to be locked and were not
-* Fix: The fee warning in the admin can now be dismissed
-
-= 3.7 - August 27, 2026 =
-* New: Billing address is now its own step at checkout, so you can record the address of the person paying even when the order is being shipped somewhere else. Invoices need the buyer's address, and the buyer is not always who the parcel goes to. On orders that ship, the customer gets a "use shipping address as billing address" box that is already ticked, so nothing extra to fill in unless the two differ
-* New: Warning in the admin when the added fee is being charged but your license already includes the add-on that removes it
-* Security: The session cookie is now flagged HttpOnly, and Secure on sites served over HTTPS, so it can no longer be read by scripts in the browser
-* Performance: The session cookie is now only set once a visitor has something to remember (items in the cart, a favorite, a gallery password), instead of on every request. Pages with no Sunshine content no longer send a cookie, so hosts and caching plugins can serve them from cache again
-* Performance: Visitors who already have a session are no longer sent a replacement cookie on every page view, only when the existing one is close to expiring
-* Performance: The session cookie is now removed once there is nothing left to remember, such as after a cart is emptied, so returning visitors can be served cached pages again instead of waiting for the cookie to expire
-* Performance: With an empty cart, the shipping, delivery, payment, tax and checkout form setup no longer runs on every page load, cutting around 11 database queries from every request across the whole site
-* Performance: Gallery listings, in-gallery search, and anywhere Sunshine needs a gallery's sub-galleries now use a single database query instead of one per gallery. On a site with 14,000 galleries this replaces thousands of queries per page load with one
-* Performance: The galleries page now loads galleries a page at a time instead of all at once, significantly reducing memory usage on sites with a large number of galleries
-* Change: The "Always collect an address" setting is now "Always collect a billing address" and applies to every order, not only orders with nothing to ship
-* Change: Payment methods that require a billing address, such as Square, now collect it at its own step rather than partway through the payment step
-* Change: Tax is now worked out from where the order actually changes hands. Shipped orders use the shipping address, orders collected in person use your store's address because the goods never move, and downloads use the customer's billing address. Previously anything without a shipping address fell back to the store address whether that was right or not
-* Change: Square card verification now happens as part of tokenizing the card, which is the method Square currently recommends. The older separate verification step has been deprecated by Square
-* Change: The added fee now shows with the order totals, not just in the payment method tab
-* Change: The fee note on an order now links to the Add-ons page instead of telling you to upgrade when you already have
-* Fix: Tax shown on the first view of the cart or checkout could be based on a different address than the order total used, because items worked out their own tax before the delivery method was known
-* Fix: Choosing a pickup location and continuing no longer leaves the order thinking it still needs shipping. The pickup location was being saved in a form the checkout could not read back, so the order was treated as being shipped, which could apply the wrong tax and ask for a shipping address that was not needed
-* Fix: Changing the address at checkout to one that no tax rate covers now correctly removes the tax. Previously the rate found for the earlier address stayed applied, so a customer could be charged tax that does not apply where they are, at an amount that shrank each time the checkout refreshed
-* Fix: Square was being sent the buyer's name and country under field names it does not recognise, so it ignored them and verified cards without knowing where the buyer was. Card verification is required for European cards, and missing details there are a common cause of declines
-* Fix: Square now receives the billing address the customer actually gave. It was read from the checkout form as the payment was taken, which no longer works now the billing address is collected at an earlier step, and the copied address was only being saved to the order rather than passed on. Both the card verification and the payment record now get the right address whether the buyer typed one or reused their shipping address
-* Fix: Orders no longer store a meaningless billing_method value alongside the real billing address
-* Fix: Gallery, product and order names containing an ampersand could show as "&amp;" in admin dropdowns, breadcrumbs, order screens and on the gallery page. The name was being escaped twice on sites where WordPress had already stored the ampersand encoded
-* Fix: The parent gallery path in the orders list gallery filter now shows a real "&gt;" between gallery names instead of the raw code for it
-* Fix: Orders can no longer be submitted with a required section left unfilled, which could produce an order with no address on it at all. Checkout now re-checks every required field before the order is created and sends the customer back to whatever still needs completing
-* Fix: The Delivery Method step no longer appears or disappears partway through checkout, which could walk customers through the steps out of order (shipping address before delivery method). Whether an order can be shipped or picked up is now decided independently of the address, and shipping options that don't cover the customer's address are reported at the Shipping Method step instead
-* Fix: A customer can no longer skip ahead to a later checkout step, including payment, by way of the section links in the page URL
-* Fix: A checkout step that no longer applies after the customer changes their delivery method is no longer remembered as completed, which could let its address step be skipped
-* Fix: When no shipping option covers the address entered, the Shipping Method step can no longer be stepped past. Previously the customer could continue and only be stopped at payment, away from the message explaining the problem
-* Fix: A checkout step that fails validation on the server no longer leaves the page sitting on the loading spinner. The step now reloads and shows what needs fixing
-* Fix: Removing the last product that requires shipping from the cart (leaving only digital products) now removes the shipping fee instead of leaving it applied at checkout
-* Fix: Selecting Apple Pay or Google Pay in the Stripe payment method settings no longer causes a checkout error, and payment methods your Stripe account can't process are now greyed out so they can't be enabled by mistake
-* Fix: A JavaScript error no longer appears in the browser console on admin pages outside of Sunshine. The admin script sets up tooltips that rely on a library only loaded on Sunshine's own screens, and it now checks for that library first
-* Fix: The Add-ons page switch no longer flips back off without saying why
-* Fix: Order profit now has the added fee and any discount codes taken off. Figures for past orders change to match
-* Fix: Stripe's hosted checkout charged the fee in India, Mexico and Malaysia, which are exempt
-* Dev: A payment method now asks for a billing address by setting $needs_billing_address on its own class, and the checkout works the rest out from there, so an add-on gateway declares it the same way the built in ones do. New filters sunshine_checkout_needs_billing_address and sunshine_checkout_section_billing. The checkout no longer uses the customer_ address prefix, which only ever existed to be renamed to billing_ when the order was saved; sunshine_checkout_section_address is gone with it
-* Dev: New filters sunshine_session_lazy_cookie and sunshine_session_destroy_when_empty to restore the previous session cookie behavior
-* Dev: New filter sunshine_email_headers to modify outgoing email headers
-* Dev: New filters sunshine_shipping_fields and sunshine_billing_fields for modifying the checkout address fields, such as offering a different country list for shipping than billing. The existing sunshine_shipping__fields and sunshine_billing__fields filters (double underscore) still work
-* Dev: New sunshine_plan_covers_addon(), get_effective_application_fee_percent(), get_order_application_fee(), get_application_fee()
 
 = Older releases =
 See [changelog.txt](https://plugins.svn.wordpress.org/sunshine-photo-cart/trunk/changelog.txt) for every earlier version.

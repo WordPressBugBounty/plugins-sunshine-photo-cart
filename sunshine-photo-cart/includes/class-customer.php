@@ -228,6 +228,8 @@ class SPC_Customer extends WP_User {
 	 * @return array|false An array of favorite image objects or false if no favorites.
 	 */
 	public function get_favorites() {
+		// Every saved favorite shows, whatever the gallery's lock: a photo can only be favorited by
+		// someone who could open it. Only a photo that no longer exists comes off the list.
 		// For guests, don't use cache since session can change.
 		if ( $this->is_guest() ) {
 			$favorite_ids = $this->get_favorite_ids();
@@ -237,7 +239,7 @@ class SPC_Customer extends WP_User {
 			$favorites = array();
 			foreach ( $favorite_ids as $favorite_id ) {
 				$image = sunshine_get_image( $favorite_id );
-				if ( $image && sunshine_can_favorite_image( $image ) ) {
+				if ( $image && $image->exists() ) {
 					$favorites[] = $image;
 				}
 			}
@@ -245,7 +247,7 @@ class SPC_Customer extends WP_User {
 		}
 
 		if ( ! empty( $this->favorites ) ) {
-			return $this->filter_accessible_favorites( $this->favorites );
+			return $this->favorites;
 		}
 		if ( ! empty( $this->favorite_ids ) ) {
 			foreach ( $this->favorite_ids as $favorite_id ) {
@@ -256,23 +258,9 @@ class SPC_Customer extends WP_User {
 					$this->delete_favorite( $favorite_id );
 				}
 			}
-			return $this->filter_accessible_favorites( $this->favorites );
+			return $this->favorites;
 		}
 		return false;
-	}
-
-	/**
-	 * When showing customers their own favorites, leave out photos from galleries they can't open.
-	 * Everyone else (an admin looking at a customer, for example) sees the full list.
-	 *
-	 * @param array $favorites Favorite image objects.
-	 * @return array
-	 */
-	private function filter_accessible_favorites( $favorites ) {
-		if ( empty( $favorites ) || (int) $this->get_id() !== get_current_user_id() ) {
-			return $favorites;
-		}
-		return array_values( array_filter( $favorites, 'sunshine_can_favorite_image' ) );
 	}
 
 	/**
@@ -741,19 +729,22 @@ class SPC_Customer extends WP_User {
 			),
 		);
 		$query = new WP_Query( $args );
-		$this->set_order_count( $query->found_posts );
 
+		// Orders that count as sales count here too: paid ones, and refunded ones with some money
+		// kept. A pending, cancelled or fully refunded order never does.
+		$order_count  = 0;
 		$order_totals = 0;
 		while ( $query->have_posts() ) :
 			$query->the_post();
 			$order = new SPC_Order( get_the_ID() );
-			// Only paid orders count toward what the customer has spent; a cancelled or unpaid one was never paid for.
-			if ( $order->is_paid() ) {
+			if ( $order->counts_in_sales() ) {
+				++$order_count;
 				$order_totals += $order->get_total_minus_refunds();
 			}
 		endwhile;
 		wp_reset_postdata();
 
+		$this->set_order_count( $order_count );
 		$this->set_order_totals( $order_totals );
 
 		do_action( 'sunshine_customer_recalculate_stats', $this );

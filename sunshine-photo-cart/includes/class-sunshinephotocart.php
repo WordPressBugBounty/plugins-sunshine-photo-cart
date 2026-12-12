@@ -133,6 +133,7 @@ final class Sunshine_Photo_Cart {
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/class-email.php';
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/emails/class-email-signup.php';
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/emails/class-email-reset-password.php';
+		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/emails/class-email-gallery-reopened.php';
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/emails/class-email-customer-receipt.php';
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/emails/class-email-admin-receipt.php';
 		include_once SUNSHINE_PHOTO_CART_PATH . 'includes/emails/class-email-admin-payment-problem.php';
@@ -230,6 +231,7 @@ final class Sunshine_Photo_Cart {
 
 			include_once SUNSHINE_PHOTO_CART_PATH . 'includes/admin/customers.php';
 			include_once SUNSHINE_PHOTO_CART_PATH . 'includes/admin/class-customers-table.php';
+			include_once SUNSHINE_PHOTO_CART_PATH . 'includes/admin/class-customers-guests-table.php';
 
 			include_once SUNSHINE_PHOTO_CART_PATH . 'includes/admin/reports.php';
 
@@ -678,6 +680,16 @@ final class Sunshine_Photo_Cart {
 
 	public function has_plan() {
 		return ( ! empty( $this->plan ) && $this->plan->is_valid() ) ? true : false;
+	}
+
+	/**
+	 * Should upgrade and add-on promos be hidden. Every promo checks this. The Hide promos setting
+	 * only works with a plan.
+	 *
+	 * @return bool
+	 */
+	public function promos_hidden() {
+		return $this->get_option( 'promos_hide' ) && $this->has_plan();
 	}
 
 	/*

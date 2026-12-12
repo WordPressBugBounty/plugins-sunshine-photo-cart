@@ -421,6 +421,20 @@ function sunshine_featured_image_gallery_sizes( $meta_id, $post_id, $meta_key, $
 }
 
 /**
+ * Whether another photo uses this same file, like a WPML translation does.
+ *
+ * Check before deleting a photo's old files, or the other photo loses its picture.
+ *
+ * @param int    $attachment_id The photo.
+ * @param string $file          Its file as WordPress saves it (_wp_attached_file).
+ * @return bool
+ */
+function sunshine_file_is_shared( $attachment_id, $file ) {
+	global $wpdb;
+	return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT post_id FROM $wpdb->postmeta WHERE meta_key = '_wp_attached_file' AND meta_value = %s AND post_id <> %d LIMIT 1", $file, $attachment_id ) );
+}
+
+/**
  * Give each resized copy of a photo its own random file name when secure file names are on.
  *
  * WordPress names resized copies after the original plus "-WxH". With secure file names the
@@ -433,7 +447,7 @@ function sunshine_featured_image_gallery_sizes( $meta_id, $post_id, $meta_key, $
  * @return array The metadata with the new file names.
  */
 function sunshine_secure_intermediate_file_names( $metadata, $file_path, $sizes = array() ) {
-	if ( function_exists( 'as3cf_get_attachment_url' ) || ! SPC()->get_option( 'use_secure_file_names' ) || empty( $metadata['sizes'] ) ) {
+	if ( ! SPC()->get_option( 'use_secure_file_names' ) || empty( $metadata['sizes'] ) ) {
 		return $metadata;
 	}
 
@@ -467,6 +481,44 @@ function sunshine_secure_intermediate_file_names( $metadata, $file_path, $sizes 
 	unset( $size_data );
 
 	return $metadata;
+}
+
+add_filter( 'wp_read_image_metadata', 'sunshine_enhance_image_metadata', 10, 5 );
+/**
+ * Use the time on the camera's clock when a gallery photo was taken as its date, for "shoot order".
+ *
+ * WordPress takes the IPTC date first, moved to UTC when it has a time zone, then the EXIF
+ * digitized date, which has none. Two photos taken minutes apart could end up hours apart, and
+ * a file with only the capture time (EXIF DateTimeOriginal) got no date at all. The capture time
+ * wins here, and an IPTC date is read without its time zone, so they all follow the same clock.
+ *
+ * @param array  $meta       Details WordPress read from the file.
+ * @param string $file       Path to the file.
+ * @param int    $image_type Image type.
+ * @param array  $iptc       IPTC data.
+ * @param array  $exif       EXIF data.
+ * @return array
+ */
+function sunshine_enhance_image_metadata( $meta, $file, $image_type, $iptc, $exif ) {
+	// Other images in the Media Library keep the date WordPress gives them. A photo kept in cloud
+	// storage is read from a temporary file, outside the uploads folder.
+	$uploads = wp_get_upload_dir()['basedir'] . '/';
+	if ( 0 === strpos( $file, $uploads ) && 0 !== strpos( $file, $uploads . 'sunshine/' ) ) {
+		return $meta;
+	}
+	$timestamp = false;
+	// A camera whose clock was never set can save zeros, blanks or a day that doesn't exist.
+	if ( ! empty( $exif['DateTimeOriginal'] ) && is_string( $exif['DateTimeOriginal'] ) && preg_match( '/^(\d{4})\D(\d\d)\D(\d\d)\D/', $exif['DateTimeOriginal'], $date ) && checkdate( $date[2], $date[3], $date[1] ) ) {
+		$photo_time = substr( $exif['DateTimeOriginal'], 0, 19 );
+		$timestamp  = strtotime( str_replace( ':', '-', substr( $photo_time, 0, 10 ) ) . substr( $photo_time, 10 ) );
+	}
+	if ( ! $timestamp && ! empty( $iptc['2#055'][0] ) && ! empty( $iptc['2#060'][0] ) ) {
+		$timestamp = strtotime( $iptc['2#055'][0] . ' ' . substr( $iptc['2#060'][0], 0, 6 ) );
+	}
+	if ( $timestamp ) {
+		$meta['created_timestamp'] = $timestamp;
+	}
+	return $meta;
 }
 
 /**
@@ -943,6 +995,24 @@ function sunshine_image_is_queued_for_processing( $attachment_id ) {
 }
 
 /**
+ * Whether any of these images is still waiting to be processed, so it shows the
+ * processing placeholder. Photos that failed show as missing instead and don't count.
+ *
+ * Reads only the marker already loaded with each image, so it adds no database queries.
+ *
+ * @param Sunshine_Image[] $images Images to check.
+ * @return bool
+ */
+function sunshine_images_still_processing( $images ) {
+	foreach ( (array) $images as $image ) {
+		if ( $image && sunshine_image_is_queued_for_processing( $image->get_id() ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
  * Whether an image is still waiting to be processed.
  *
  * Deliberately keyed off an explicit marker rather than "has no intermediate
@@ -1040,7 +1110,10 @@ function sunshine_downsize_unprocessed_image( $out, $attachment_id, $size ) {
 
 	list( $width, $height ) = sunshine_unprocessed_image_dimensions( $attachment_id, $size );
 
-	return array( sunshine_image_placeholder_url(), $width, $height, true );
+	// One that failed will never arrive, so it shows as missing rather than on its way.
+	$url = sunshine_image_processing_failed( $attachment_id ) ? sunshine_image_placeholder_url() : sunshine_image_processing_placeholder_url();
+
+	return array( $url, $width, $height, true );
 }
 
 /**

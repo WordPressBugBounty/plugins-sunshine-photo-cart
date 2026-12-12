@@ -38,6 +38,7 @@ class SPC_Frontend {
 		add_filter( 'previous_post_link', array( $this, 'disable_prev_next' ), 99, 5 );
 		add_filter( 'next_post_link', array( $this, 'disable_prev_next' ), 99, 5 );
 		add_action( 'template_redirect', array( $this, 'order_invoice_pdf' ), 1 );
+		add_action( 'wp', array( $this, 'process_reopen_link' ), 2 );
 		add_action( 'wp', array( $this, 'process_password' ) );
 		add_action( 'wp', array( $this, 'process_access' ) );
 		add_action( 'wp', array( $this, 'check_account_endpoints' ) );
@@ -45,31 +46,45 @@ class SPC_Frontend {
 		add_action( 'template_redirect', array( $this, 'no_cache' ) );
 		add_action( 'post_thumbnail_size', array( $this, 'post_thumbnail_size' ), 10, 2 );
 
-		// Filter the_content for FSE themes since full template_include fails with get_header()
-		// TODO: Somehow create a single-gallery.html FSE template like WooCommerce does
-		if ( ( function_exists( 'wp_is_block_theme' ) && wp_is_block_theme() && 'theme' == SPC()->get_option( 'theme' ) ) || SPC()->get_option( 'page_builder' ) ) {
-			add_filter( 'the_content', array( $this, 'the_content' ) );
-			add_filter( 'attachment_template_hierarchy', array( $this, 'skip_theme_photo_templates' ) );
-		} else {
-			add_filter( 'template_include', array( $this, 'template_include' ), 999 );
-		}
+		// Each of these checks shows_in_page_content() itself, since galleries can have their own layout.
+		add_filter( 'the_content', array( $this, 'the_content' ) );
+		add_filter( 'attachment_template_hierarchy', array( $this, 'skip_theme_photo_templates' ) );
+		add_filter( 'single_template_hierarchy', array( $this, 'use_page_template' ) );
+		add_filter( 'attachment_template_hierarchy', array( $this, 'use_page_template' ), 11 );
+		add_filter( 'render_block_core/post-title', array( $this, 'hide_theme_header_block' ), 10, 3 );
+		add_filter( 'render_block_core/post-featured-image', array( $this, 'hide_theme_header_block' ), 10, 3 );
+		add_filter( 'template_include', array( $this, 'template_include' ), 999 );
 
+	}
+
+	/**
+	 * Whether Sunshine's pages go inside the page content of the site's own theme. That is how it
+	 * works in block themes, where a full template fails with get_header(), and with Alternate
+	 * integration on. Classic and Cover are whole layouts, so they always take over the page.
+	 *
+	 * @return bool
+	 */
+	private function shows_in_page_content() {
+		return 'theme' === sunshine_get_current_theme() && ( $this->is_block_theme() || SPC()->get_option( 'page_builder' ) );
+	}
+
+	private function is_block_theme() {
+		return function_exists( 'wp_is_block_theme' ) && wp_is_block_theme();
 	}
 
 	function theme_functions() {
 		// Get selected theme's functions
-		if ( SPC()->frontend->is_gallery() ) {
-			$theme = SPC()->get_option( 'theme_gallery', 'theme' );
-		} else {
-			$theme = SPC()->get_option( 'theme', 'theme' );
-		}
-		$theme_functions_file = SUNSHINE_PHOTO_CART_PATH . 'themes/' . $theme . '/functions.php';
+		$theme_functions_file = SUNSHINE_PHOTO_CART_PATH . 'themes/' . sunshine_get_current_theme() . '/functions.php';
 		if ( file_exists( $theme_functions_file ) ) {
 			include_once $theme_functions_file;
 		}
 	}
 
 	function template_include( $template ) {
+
+		if ( $this->shows_in_page_content() ) {
+			return $template;
+		}
 
 		$theme = SPC()->get_option( 'theme' );
 		if ( 'theme' != $theme ) {
@@ -112,20 +127,62 @@ class SPC_Frontend {
 	 * Gallery photos skip the theme's own photo templates (image.php, attachment.php, or a block
 	 * theme's Attachment template). Those can print the photo themselves, before the page content
 	 * where Sunshine shows the photo page and its password, email and login screens. The theme's
-	 * single post template is used instead.
+	 * single post template is used instead, or its page template in block themes (use_page_template()).
 	 *
 	 * @param array $templates Template file names, most specific first.
 	 * @return array
 	 */
 	public function skip_theme_photo_templates( $templates ) {
-		if ( $this->is_image() ) {
+		if ( $this->is_image() && $this->shows_in_page_content() ) {
 			// Not an empty list: block themes would then look for an "attachment" template.
 			return array( 'single.php', 'singular.php' );
 		}
 		return $templates;
 	}
 
+	/**
+	 * In block themes, gallery and photo pages use the theme's page template instead of its single
+	 * post one, which adds blog parts like the author, date, post navigation and "More posts".
+	 * A template made for galleries, or picked for one gallery, is still used first.
+	 *
+	 * @param array $templates Template file names, most specific first.
+	 * @return array
+	 */
+	public function use_page_template( $templates ) {
+		$single = array_search( 'single.php', $templates, true );
+		if ( false !== $single && ( $this->is_gallery() || $this->is_image() ) && $this->is_block_theme() && $this->shows_in_page_content() ) {
+			array_splice( $templates, $single, 0, array( 'page.php', 'singular.php' ) );
+			$templates = array_values( array_unique( $templates ) );
+		}
+		return $templates;
+	}
+
+	/**
+	 * Sunshine prints its own gallery and photo header, so the title and cover photo in a block
+	 * theme's general templates are left out. A template made for galleries keeps what's in it.
+	 *
+	 * @param string   $html     The block's HTML.
+	 * @param array    $block    The parsed block.
+	 * @param WP_Block $instance The block.
+	 * @return string
+	 */
+	public function hide_theme_header_block( $html, $block, $instance ) {
+		global $_wp_current_template_id;
+		$template = substr( (string) strstr( (string) $_wp_current_template_id, '//' ), 2 );
+		if ( ( $this->is_gallery() || $this->is_image() )
+			&& $this->shows_in_page_content()
+			&& in_array( $template, array( 'page', 'singular', 'single', 'index' ), true )
+			&& isset( $instance->context['postId'] ) && (int) get_queried_object_id() === (int) $instance->context['postId'] ) {
+			return '';
+		}
+		return $html;
+	}
+
 	public function the_content( $content ) {
+
+		if ( ! $this->shows_in_page_content() ) {
+			return $content;
+		}
 
 		if ( $this->is_search() ) {
 			$content = sunshine_get_template_html( 'search/search' );
@@ -210,6 +267,7 @@ class SPC_Frontend {
 					if ( is_embed() && ! sunshine_can_show_outside_sunshine( $post ) ) {
 						$this->die();
 					}
+					sunshine_add_known_email_to_gallery( $this->current_gallery );
 					do_action( 'sunshine_view_image', $this->current_image );
 				}
 			}
@@ -224,6 +282,7 @@ class SPC_Frontend {
 			}
 			*/
 			if ( $this->current_gallery->can_access() ) {
+				sunshine_add_known_email_to_gallery( $this->current_gallery );
 				do_action( 'sunshine_view_gallery', $this->current_gallery );
 				$last_viewed_gallery = SPC()->session->get( 'last_gallery' );
 				if ( $last_viewed_gallery != $this->current_gallery->get_id() ) {
@@ -458,11 +517,12 @@ class SPC_Frontend {
 
 	function disable_comments( $open, $post_id ) {
 		$post = get_post( $post_id );
-		if ( $post->post_type == 'attachment' && get_post_type( $post->post_parent ) == 'sunshine-gallery' ) {
-			$gallery = sunshine_get_gallery( $post->post_parent );
-			if ( $gallery->allow_comments() ) {
-				return true;
-			}
+		if ( empty( $post ) ) {
+			return $open;
+		}
+		if ( $post->post_type == 'attachment' && $post->post_parent && get_post_type( $post->post_parent ) == 'sunshine-gallery' ) {
+			// Photo comments only go through sunshine_modal_add_comment, which checks gallery access.
+			// Closed here so WordPress's own comment form and REST API can't skip those checks.
 			return false;
 		} elseif ( $post->post_type == 'sunshine-order' ) {
 			return false; // No comments on any order
@@ -481,11 +541,7 @@ class SPC_Frontend {
 			if ( empty( SPC()->get_option( 'disable_sunshine_css' ) ) || ! SPC()->get_option( 'disable_sunshine_css' ) ) {
 				wp_enqueue_style( 'sunshine-photo-cart' );
 				wp_enqueue_style( 'sunshine-photo-cart-icons' );
-				if ( SPC()->frontend->is_gallery() ) {
-					$theme = SPC()->get_option( 'theme_gallery', 'theme' );
-				} else {
-					$theme = SPC()->get_option( 'theme', 'theme' );
-				}
+				$theme = sunshine_get_current_theme();
 				if ( $theme != 'theme' ) {
 					$css_file = SUNSHINE_PHOTO_CART_URL . 'themes/' . $theme . '/style.css';
 					wp_enqueue_style( 'sunshine-photo-cart-' . $theme, $css_file );
@@ -496,9 +552,6 @@ class SPC_Frontend {
 			// Build favorites data for the tray widget.
 			$favorites_data = array();
 			foreach ( SPC()->customer->get_favorite_ids() as $fav_id ) {
-				if ( ! sunshine_can_favorite_image( $fav_id ) ) {
-					continue;
-				}
 				$src = wp_get_attachment_image_url( $fav_id, 'sunshine-thumbnail' );
 				if ( $src ) {
 					$favorites_data[] = array(
@@ -815,6 +868,19 @@ class SPC_Frontend {
 
 		}
 
+		if ( $this->is_gallery() && ! $this->is_search() && SPC()->get_option( 'allow_gallery_sharing' ) && $this->current_gallery->allow_gallery_sharing() && $this->current_gallery->can_access() ) {
+			$menu[15] = array(
+				'name'    => __( 'Share', 'sunshine-photo-cart' ),
+				'class'   => 'sunshine--gallery-share',
+				'a_class' => 'sunshine--open-modal',
+				'attr'    => array(
+					'data-gallery-id' => $this->current_gallery->get_id(),
+					'data-hook'       => 'share',
+					'aria-haspopup'   => 'dialog',
+				),
+			);
+		}
+
 		if ( $this->is_gallery() && $this->current_gallery->get_parent_gallery_id() && ! SPC()->get_option( 'hide_galleries_link' ) ) {
 			$parent_gallery = $this->current_gallery->get_parent_gallery();
 			if ( $parent_gallery->can_access() ) {
@@ -985,8 +1051,26 @@ class SPC_Frontend {
 		}
 	}
 
+	/**
+	 * The selection tray is for picking photos. On cart, checkout, account, order and terms pages
+	 * there are none to pick, and it covers the totals. Favorites already shows the same photos.
+	 *
+	 * @return bool
+	 */
+	private function show_selection_tray() {
+		if ( ! SPC()->get_option( 'enable_selection_tray' ) || ! is_sunshine() || $this->is_order() ) {
+			return false;
+		}
+		foreach ( array( 'favorites', 'cart', 'checkout', 'account', 'terms' ) as $page ) {
+			if ( is_sunshine_page( $page ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	public function selection_tray_widget() {
-		if ( is_sunshine() && ! is_sunshine_page( 'favorites' ) && SPC()->get_option( 'enable_selection_tray' ) ) {
+		if ( $this->show_selection_tray() ) {
 			$position = SPC()->get_option( 'selection_tray_position', 'bottom_right' );
 			if ( $position === 'before_content' ) {
 				$position = 'bottom_right';
@@ -1089,31 +1173,6 @@ class SPC_Frontend {
 		return $classes;
 	}
 
-	function check_expirations() {
-
-		if ( ! empty( $this->current_image ) && $this->current_gallery->is_expired() ) { // If looking at image but gallery is expired, redirect to gallery
-			wp_safe_redirect( get_permalink( $this->current_gallery->get_permalink() ) );
-			exit;
-		} elseif ( is_sunshine_page( 'cart' ) ) { // Remove items from cart if gallery is expired
-			$cart          = SPC()->cart->get_cart_items();
-			$removed_items = false;
-			if ( ! empty( $cart ) ) {
-				foreach ( $cart as $key => $item ) {
-					if ( ! empty( $item->gallery ) && ( empty( $item->gallery->get_id() ) || $item->gallery->is_expired() ) ) {
-						SPC()->cart->delete_item( $key );
-						$removed_items = true;
-					}
-				}
-			}
-			if ( $removed_items ) {
-				SPC()->notices->add( __( 'Images in your cart have been removed because they are no longer available', 'sunshine-photo-cart' ) );
-				wp_safe_redirect( get_permalink( SPC()->get_option( 'page_cart' ) ) );
-				exit;
-			}
-		}
-
-	}
-
 	function remove_canonical() {
 		if ( $this->is_gallery() ) {
 			remove_action( 'wp_head', 'rel_canonical' );
@@ -1139,6 +1198,32 @@ class SPC_Frontend {
 
 	}
 
+	/**
+	 * A visitor opened a reopen link: remember it for this gallery in their session, then send
+	 * them to the plain gallery address so the link isn't left in the address bar.
+	 * A link that ended, was cancelled or doesn't match just lands on the plain address.
+	 */
+	public function process_reopen_link() {
+		// A link from an email, so there is no nonce: the token itself is the secret.
+		if ( ! isset( $_GET['sunshine_reopen'] ) || ! $this->is_gallery() ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return;
+		}
+		$gallery = $this->current_gallery;
+		$token   = sanitize_text_field( wp_unslash( $_GET['sunshine_reopen'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( $gallery->get_reopen_link( $token ) ) {
+			$reopened = SPC()->session->get( 'reopened_galleries' );
+			if ( ! is_array( $reopened ) ) {
+				$reopened = array();
+			}
+			$reopened[ $gallery->get_id() ] = $token;
+			// New session ID once a link opens something, so an ID known beforehand is worth nothing.
+			SPC()->session->regenerate_id( true );
+			SPC()->session->set( 'reopened_galleries', $reopened );
+		}
+		wp_safe_redirect( $gallery->get_permalink() );
+		exit;
+	}
+
 	/*
 	Password shortcode: Find a gallery with this password and redirect
 	*/
@@ -1149,12 +1234,6 @@ class SPC_Frontend {
 		}
 
 		$password = sanitize_text_field( $_POST['sunshine_password'] );
-
-		if ( sunshine_is_rate_limited( 'gallery_password', 10 ) ) {
-			SPC()->notices->add( __( 'Too many incorrect attempts, please try again later', 'sunshine-photo-cart' ), 'error' );
-			wp_safe_redirect( add_query_arg( 'access', time(), sanitize_url( $_POST['_wp_http_referer'] ) ) );
-			exit;
-		}
 
 		$galleries = ( '' === $password ) ? array() : sunshine_get_galleries(
 			array(
@@ -1169,7 +1248,15 @@ class SPC_Frontend {
 		);
 		// The database match ignores letter case, so confirm the password exactly.
 		$gallery = ! empty( $galleries ) ? array_shift( $galleries ) : false;
-		if ( $gallery && hash_equals( (string) $gallery->get_password(), $password ) ) {
+		$matches = $gallery && hash_equals( (string) $gallery->get_password(), $password );
+
+		if ( ! sunshine_allow_guess( 'gallery_password', 10, 15 * MINUTE_IN_SECONDS, $matches ) ) {
+			SPC()->notices->add( __( 'Too many incorrect attempts, please try again later', 'sunshine-photo-cart' ), 'error' );
+			wp_safe_redirect( add_query_arg( 'access', time(), sanitize_url( $_POST['_wp_http_referer'] ) ) );
+			exit;
+		}
+
+		if ( $matches ) {
 			$password_galleries = SPC()->session->get( 'gallery_passwords' );
 			if ( is_array( $password_galleries ) ) {
 				$password_galleries[] = $gallery->get_id();
@@ -1185,7 +1272,6 @@ class SPC_Frontend {
 			wp_safe_redirect( $redirect_url );
 			exit;
 		} else {
-			sunshine_add_rate_limit_attempt( 'gallery_password', 15 * MINUTE_IN_SECONDS );
 			SPC()->notices->add( __( 'No gallery found with that password', 'sunshine-photo-cart' ), 'error' );
 			$redirect_url = sanitize_url( $_POST['_wp_http_referer'] );
 			$redirect_url = add_query_arg( 'access', time(), $redirect_url );
@@ -1216,7 +1302,7 @@ class SPC_Frontend {
 		$terms_required = ! empty( $gallery ) && $gallery->terms_required();
 		$terms_email    = '';
 		if ( $terms_required ) {
-			if ( 'publish' !== $gallery->get_data_value( 'post_status' ) || ! $gallery->can_view() || $gallery->is_expired() || ( 'account' === $gallery->get_access_type() && ! is_user_logged_in() ) ) {
+			if ( 'publish' !== $gallery->get_data_value( 'post_status' ) || ! $gallery->can_view() || ( $gallery->is_expired() && ! $gallery->has_reopened_sub_gallery() ) || ( 'account' === $gallery->get_access_type() && ! is_user_logged_in() ) ) {
 				SPC()->notices->add( __( 'Invalid gallery', 'sunshine-photo-cart' ), 'error' );
 				return;
 			}
@@ -1234,7 +1320,7 @@ class SPC_Frontend {
 				return;
 			}
 			if ( sunshine_gallery_terms_ask_email() && ! sunshine_get_known_visitor_email() ) {
-				$terms_email = isset( $_POST['sunshine_gallery_email'] ) ? sanitize_email( wp_unslash( $_POST['sunshine_gallery_email'] ) ) : '';
+				$terms_email = isset( $_POST['sunshine_gallery_email'] ) ? sunshine_normalize_email( wp_unslash( $_POST['sunshine_gallery_email'] ) ) : '';
 				if ( ! is_email( $terms_email ) ) {
 					SPC()->notices->add( __( 'Not a valid email address', 'sunshine-photo-cart' ), 'error' );
 					return;
@@ -1251,17 +1337,18 @@ class SPC_Frontend {
 				return;
 			}
 
-			if ( sunshine_is_rate_limited( 'gallery_password', 10 ) ) {
+			// An empty password never matches.
+			$gallery_password   = (string) $gallery->get_password();
+			$submitted_password = (string) wp_unslash( $_POST['sunshine_gallery_password'] );
+			$matches            = '' !== $gallery_password && '' !== $submitted_password && hash_equals( $gallery_password, $submitted_password );
+
+			if ( ! sunshine_allow_guess( 'gallery_password', 10, 15 * MINUTE_IN_SECONDS, $matches ) ) {
 				SPC()->notices->add( __( 'Too many incorrect attempts, please try again later', 'sunshine-photo-cart' ), 'error' );
 				SPC()->log( 'Gallery password submission blocked for ' . $gallery->get_name() . ': too many attempts' );
 				return;
 			}
 
-			// Throw error if it does not match. An empty password never matches.
-			$gallery_password   = (string) $gallery->get_password();
-			$submitted_password = (string) wp_unslash( $_POST['sunshine_gallery_password'] );
-			if ( '' === $gallery_password || '' === $submitted_password || ! hash_equals( $gallery_password, $submitted_password ) ) {
-				sunshine_add_rate_limit_attempt( 'gallery_password', 15 * MINUTE_IN_SECONDS );
+			if ( ! $matches ) {
 				SPC()->notices->add( __( 'Gallery access code is incorrect, please try again', 'sunshine-photo-cart' ), 'error' );
 				SPC()->log( 'Invalid gallery password submission for ' . $gallery->get_name() . ': wrong password' );
 				return;
@@ -1283,31 +1370,21 @@ class SPC_Frontend {
 		}
 
 		if ( $terms_email && ! empty( $gallery ) && 'email' !== $gallery->get_access_type() ) {
-			// The email was only asked for the terms record, so it isn't added to the gallery's
-			// email list or passed to email marketing add-ons. It is remembered so other galleries
-			// don't ask for it again.
+			// The email was only asked for the terms record, so it isn't added to this gallery's
+			// email list or passed to email marketing add-ons. It is remembered, so a gallery that
+			// asks for an email lets them in and adds it there, as if they had typed it.
 			SPC()->session->set( 'email', $terms_email );
 		} elseif ( isset( $_POST['sunshine_gallery_email'] ) ) {
 
-			$email = sanitize_email( $_POST['sunshine_gallery_email'] );
-			if ( is_email( $email ) ) {
-				$gallery_emails = SPC()->session->get( 'gallery_emails' );
-				if ( empty( $gallery_emails ) ) {
-					$gallery_emails = array();
-				}
-				$gallery_emails[] = $gallery_id;
-				SPC()->session->set( 'gallery_emails', $gallery_emails );
+			$email = sunshine_normalize_email( wp_unslash( $_POST['sunshine_gallery_email'] ) );
+			if ( $email ) {
 				SPC()->session->set( 'email', $email );
-				$existing_emails = $gallery->get_emails();
-				if ( ! is_array( $existing_emails ) || ! in_array( $email, $existing_emails ) ) {
-					$gallery->add_email( $email );
-					SPC()->log( 'Email address provided for ' . $gallery->get_name() . ': ' . $email );
-					do_action( 'sunshine_gallery_email', $email, $gallery_id );
+				if ( sunshine_add_gallery_email( $gallery, $email ) ) {
 					$redirect = true;
 				}
 			} else {
 				SPC()->notices->add( __( 'Not a valid email address', 'sunshine-photo-cart' ), 'error' );
-				SPC()->log( 'Invalid email address provided for ' . $gallery->get_name() . ': ' . $email );
+				SPC()->log( 'Invalid email address provided for ' . $gallery->get_name() . ': ' . sanitize_text_field( wp_unslash( $_POST['sunshine_gallery_email'] ) ) );
 			}
 		}
 

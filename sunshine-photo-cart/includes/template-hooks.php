@@ -80,10 +80,13 @@ function sunshine_show_page_content() {
  *
  * @param SPC_Gallery $gallery     The locked gallery.
  * @param string      $redirect_to Where to send the visitor once it is unlocked.
+ * @param SPC_Gallery $viewing     The gallery the visitor is trying to see, below the locked one.
  * @return bool True when a screen was shown.
  */
-function sunshine_display_locked_gallery( $gallery, $redirect_to ) {
-	if ( $gallery->is_expired() ) {
+function sunshine_display_locked_gallery( $gallery, $redirect_to, $viewing = null ) {
+	// A visitor whose reopen link covers the gallery they're viewing gets past the expired gallery
+	// above it to its other screens, like the password form.
+	if ( $gallery->is_expired() && ! ( $viewing && $viewing->get_reopen_end_date() ) ) {
 		sunshine_get_template( 'gallery/expired', array( 'gallery' => $gallery ) );
 		return true;
 	}
@@ -145,7 +148,16 @@ function sunshine_single_gallery_display( $gallery = '' ) {
 		sunshine_get_template( 'gallery/special-access' );
 	}
 
-	if ( $gallery->get_expiration_date() ) {
+	$reopen_end_date = $gallery->has_expiration_passed() ? $gallery->get_reopen_end_date() : false;
+	if ( $reopen_end_date ) {
+		sunshine_get_template(
+			'gallery/reopened',
+			array(
+				'gallery'  => $gallery,
+				'end_date' => $reopen_end_date,
+			)
+		);
+	} elseif ( $gallery->get_expiration_date() ) {
 		sunshine_get_template( 'gallery/expires', array( 'gallery' => $gallery ) );
 	}
 
@@ -193,7 +205,7 @@ function sunshine_single_gallery_display( $gallery = '' ) {
 		} else {
 			// Every gallery above this one has to be unlocked too.
 			$locked_ancestor = $gallery->get_locked_ancestor();
-			if ( $locked_ancestor && sunshine_display_locked_gallery( $locked_ancestor, $gallery->get_permalink() ) ) {
+			if ( $locked_ancestor && sunshine_display_locked_gallery( $locked_ancestor, $gallery->get_permalink(), $gallery ) ) {
 				return;
 			}
 		}
@@ -225,6 +237,7 @@ function sunshine_single_gallery_display( $gallery = '' ) {
 
 	$images = $gallery->get_images();
 	if ( ! empty( $images ) ) {
+		echo sunshine_processing_notice_html( $images, $gallery ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- template output, escaped inside.
 		sunshine_get_template(
 			'gallery/images',
 			array(
@@ -260,7 +273,7 @@ function sunshine_single_image_display() {
 			);
 			return;
 		}
-		// A favorited image was already reached once, so do not ask for the email again just for that image.
+		// A favorited image was already reached once, so do not ask for the password or email again just for that image.
 		$access_fields = sunshine_get_gallery_access_fields( $gallery, $image->is_favorite() );
 		if ( array_filter( $access_fields ) ) {
 			sunshine_get_template(
@@ -276,8 +289,8 @@ function sunshine_single_image_display() {
 			return;
 		} else {
 			// Every gallery above this one has to be unlocked too.
-			$locked_ancestor = $gallery->get_locked_ancestor();
-			if ( $locked_ancestor && sunshine_display_locked_gallery( $locked_ancestor, $image->get_permalink() ) ) {
+			$locked_ancestor = $gallery->get_locked_ancestor( $image->is_favorite() );
+			if ( $locked_ancestor && sunshine_display_locked_gallery( $locked_ancestor, $image->get_permalink(), $gallery ) ) {
 				return;
 			}
 		}

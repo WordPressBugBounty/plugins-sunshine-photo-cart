@@ -61,6 +61,25 @@ class SPC_Image extends Sunshine_Data {
 	}
 
 	/**
+	 * Alt text for the photo: WordPress's own alt text field (`_wp_attachment_image_alt`, set
+	 * through Connect), or its name when there is none. When Thumbnail Content is set to Nothing,
+	 * saved alt text isn't used either, so nothing about the photo shows.
+	 *
+	 * @param string|null $fallback Used when no alt text is saved, in place of the photo's name.
+	 * @return string
+	 */
+	public function get_alt( $fallback = null ) {
+		$alt = '';
+		if ( SPC()->get_option( 'show_image_data' ) ) {
+			$alt = trim( (string) get_post_meta( $this->get_id(), '_wp_attachment_image_alt', true ) );
+		}
+		if ( '' === $alt ) {
+			$alt = null === $fallback ? $this->get_name() : $fallback;
+		}
+		return $alt;
+	}
+
+	/**
 	 * Get the image caption (post_excerpt from EXIF metadata).
 	 *
 	 * @return string The image caption or empty string.
@@ -137,7 +156,7 @@ class SPC_Image extends Sunshine_Data {
 		if ( empty( $size ) ) {
 			$size = 'sunshine-thumbnail';
 		}
-		$output = '<img src="' . esc_url( $this->get_image_url( $size ) ) . '" loading="lazy" class="sunshine--image--' . esc_attr( $this->get_id() ) . '" alt="' . esc_attr( $this->get_name() ) . '" />';
+		$output = '<img src="' . esc_url( $this->get_image_url( $size ) ) . '" loading="lazy" class="sunshine--image--' . esc_attr( $this->get_id() ) . '" alt="' . esc_attr( $this->get_alt() ) . '" />';
 		/*
 		$output = wp_get_attachment_image(
 			$this->get_id(),
@@ -166,6 +185,7 @@ class SPC_Image extends Sunshine_Data {
 		return count( $this->get_comments() );
 	}
 
+	// Only says whether its gallery may be known about, see SPC_Gallery::can_view(). Use can_access() before showing or selling the photo.
 	public function can_view() {
 		if ( empty( $this->gallery ) ) {
 			$this->get_gallery();
@@ -188,7 +208,7 @@ class SPC_Image extends Sunshine_Data {
 			$this->get_gallery();
 		}
 		if ( $this->gallery ) {
-			// A favorited image was already reached once, so the gallery's email prompt does not apply to it again.
+			// A favorited image was already reached once, so the gallery's password and email prompts do not apply to it again.
 			return $this->gallery->can_access( false, $this->is_favorite() );
 		}
 		return false;
